@@ -1,0 +1,1208 @@
+import { render } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { CapNote } from './CapNote.tsx';
+import { DrivePanel } from './DrivePanel.tsx';
+import {
+    clean,
+    emptyDiscFilters,
+    equippedDiscs,
+    filterDiscs,
+    recommendedStatName,
+    recommendedTotal,
+    statName,
+} from './data.ts';
+import { guideStatNames } from './guides.ts';
+import { api } from './local-api.ts';
+import { Optimizer } from './OptimizerPanel.tsx';
+import type { Profile } from './optimizer.ts';
+import { BuildRatings, DiscRating } from './RatingPanel.tsx';
+import {
+    displayRecommendations,
+    recommendedProfile,
+} from './recommendations.ts';
+import type { Agent, Disc, ImportState, Snapshot, Stat } from './types.ts';
+import { registerBuildTools } from './webmcp.ts';
+import './style.css';
+
+const roles: Record<number, string> = {
+    1: 'Attack',
+    2: 'Stun',
+    3: 'Anomaly',
+    4: 'Support',
+    5: 'Defense',
+    6: 'Rupture',
+    7: 'Armorer',
+};
+const elements: Record<number, string> = {
+    200: 'Physical',
+    201: 'Fire',
+    202: 'Ice',
+    203: 'Electric',
+    204: 'Wind',
+    205: 'Ether',
+    300: 'Lumiflux',
+};
+const skillNames: Record<number, string> = {
+    0: 'Basic',
+    1: 'Special',
+    2: 'Dodge',
+    3: 'Chain / Ult',
+    5: 'Core',
+    6: 'Assist',
+};
+const date = (value: string) =>
+    new Date(value).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+
+function Icon({ name, size = 20 }: { name: string; size?: number }) {
+    const paths: Record<string, string> = {
+        agents: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87',
+        search: 'm21 21-4.3-4.3',
+        refresh:
+            'M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 18 17',
+        arrow: 'm9 5 7 7-7 7',
+        close: 'm6 6 12 12M6 18 18 6',
+    };
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox='0 0 24 24'
+            fill='none'
+            stroke='currentColor'
+            stroke-width='1.7'
+            stroke-linecap='round'
+            stroke-linejoin='round'
+            aria-hidden='true'
+        >
+            {name === 'disc' ? (
+                <>
+                    <circle cx='12' cy='12' r='9' />
+                    <circle cx='12' cy='12' r='3' />
+                    <path d='M12 6a6 6 0 0 1 6 6' />
+                </>
+            ) : (
+                <>
+                    <path d={paths[name]} />
+                    {name === 'agents' && <circle cx='9' cy='7' r='4' />}
+                    {name === 'search' && (
+                        <circle cx='10.5' cy='10.5' r='6.5' />
+                    )}
+                </>
+            )}
+        </svg>
+    );
+}
+function Picture({
+    src,
+    alt,
+    className = '',
+}: {
+    src: string;
+    alt: string;
+    className?: string;
+}) {
+    return (
+        <img
+            class={className}
+            src={src}
+            alt={alt}
+            loading='lazy'
+            referrerPolicy='no-referrer'
+            onError={(e) => {
+                e.currentTarget.style.visibility = 'hidden';
+            }}
+        />
+    );
+}
+function RecommendedMark({ source = 'HoYoLAB' }: { source?: string }) {
+    return (
+        <span
+            role='img'
+            class='recommended-mark'
+            title={`Recommended by ${source}`}
+            aria-label={`Recommended by ${source}`}
+        >
+            ★
+        </span>
+    );
+}
+function StatRows({ stats }: { stats: Stat[] }) {
+    return (
+        <dl class='stat-rows'>
+            {stats.map((s) => (
+                <div
+                    key={s.type}
+                    class={s.recommended ? 'recommended-stat' : ''}
+                >
+                    <dt>
+                        {s.recommended && <RecommendedMark />}
+                        {statName(s)}
+                    </dt>
+                    <dd>
+                        {s.final ?? s.value}
+                        {s.upgrades !== undefined && (
+                            <span
+                                role='img'
+                                class='roll-badge'
+                                title={`${s.rolls} total rolls: 1 initial occurrence + ${s.upgrades} upgrades`}
+                                aria-label={`${s.upgrades} upgrades; ${s.rolls} total rolls`}
+                            >
+                                +{s.upgrades}
+                            </span>
+                        )}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+function DiscCard({
+    disc,
+    slot,
+    wearer,
+    onWearer,
+    ratingAgent,
+    profile,
+}: {
+    disc?: Disc;
+    slot: number;
+    wearer?: Agent;
+    onWearer?: () => void;
+    ratingAgent?: Agent;
+    profile?: Profile;
+}) {
+    if (!disc)
+        return (
+            <article class='disc-card empty-disc'>
+                <span class='slot'>{String(slot).padStart(2, '0')}</span>
+                <Icon name='disc' size={38} />
+                <h3>No disc equipped</h3>
+                <p>Slot {slot} is empty</p>
+            </article>
+        );
+    return (
+        <article class='disc-card'>
+            <div class='disc-head'>
+                <Picture src={disc.icon} alt='' />
+                <div>
+                    <span class='eyebrow'>
+                        SLOT {slot} <span class='rank'>{disc.rarity}</span>
+                    </span>
+                    <h3>{disc.set_effect.name}</h3>
+                </div>
+                <span class='disc-level'>+{disc.level}</span>
+            </div>
+            <div
+                class={`main-stat ${disc.main_properties.some((s) => s.recommended) ? 'recommended-stat' : ''}`}
+            >
+                <span>
+                    {disc.main_properties.some((s) => s.recommended) && (
+                        <RecommendedMark />
+                    )}
+                    {disc.main_properties.map(statName).join(' / ')}
+                </span>
+                <strong>
+                    {disc.main_properties.map((s) => s.value).join(' / ')}
+                </strong>
+            </div>
+            <StatRows stats={disc.properties} />
+            <div
+                class='disc-roll-summary'
+                title='HoYoLAB recommended substats for the equipped Agent; total rolls include each substat’s initial occurrence. Main stats are excluded.'
+            >
+                {disc.recommendedRolls != null ? (
+                    <>
+                        <strong>{disc.recommendedRolls}</strong> recommended{' '}
+                        {disc.recommendedRolls === 1 ? 'roll' : 'rolls'}{' '}
+                        <span>
+                            {disc.recommendedUpgrades} upgrade{' '}
+                            {disc.recommendedUpgrades === 1 ? 'hit' : 'hits'}
+                        </span>
+                    </>
+                ) : (
+                    <span>Recommended rolls unavailable</span>
+                )}
+            </div>
+            {(ratingAgent ?? wearer) && (
+                <DiscRating
+                    agent={(ratingAgent ?? wearer)!}
+                    disc={disc}
+                    profile={profile}
+                />
+            )}
+            {wearer && (
+                <button type='button' class='wearer' onClick={onWearer}>
+                    <Picture src={wearer.square_icon} alt='' />
+                    {wearer.name}
+                    <Icon name='arrow' size={15} />
+                </button>
+            )}
+        </article>
+    );
+}
+function AgentDetail({
+    agent,
+    capContext,
+}: {
+    agent: Agent;
+    capContext?: Profile;
+}) {
+    const engine = agent.w_engine;
+    const recommendations = displayRecommendations(agent, capContext);
+    const fallback = recommendations.source === 'Prydwen';
+    const guidance = fallback
+        ? (capContext ?? recommendedProfile(agent)).guidance
+        : undefined;
+    const highlightedAgent = fallback
+        ? {
+              ...agent,
+              recommendations: {
+                  ...agent.recommendations,
+                  stats: recommendations.stats,
+                  rolls: null,
+                  upgrades: null,
+              },
+          }
+        : agent;
+    const sets = [
+        ...new Map(
+            agent.discs.map((d) => [d.set_effect.id, d.set_effect]),
+        ).values(),
+    ];
+    return (
+        <div class='agent-detail' key={agent.id}>
+            <section class='agent-hero'>
+                <div class='agent-identity'>
+                    <Picture
+                        src={agent.square_icon}
+                        alt={agent.name}
+                        className='hero-portrait'
+                    />
+                    <div>
+                        <div class='eyebrow'>{agent.faction_name}</div>
+                        <h1>{agent.name}</h1>
+                        <div class='tags'>
+                            <span class={`element e${agent.element}`}>
+                                {elements[agent.element] ?? 'Unknown attribute'}
+                            </span>
+                            <span>
+                                {roles[agent.specialty] ?? 'Unknown role'}
+                            </span>
+                            <span class='rank'>{agent.rarity}-Rank</span>
+                        </div>
+                        <div class='progression'>
+                            <span>
+                                Level <b>{agent.level}</b>
+                            </span>
+                            <span>
+                                Mindscape <b>{agent.rank}/6</b>
+                            </span>
+                            {!!agent.potential?.current && (
+                                <span>
+                                    Potential <b>{agent.potential.current}</b>
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+                <div class='engine'>
+                    {engine ? (
+                        <>
+                            <Picture src={engine.icon} alt='' />
+                            <div>
+                                <div class='eyebrow'>
+                                    W-ENGINE · {engine.rarity}-RANK
+                                </div>
+                                <h3>{engine.name}</h3>
+                                <p>
+                                    Level {engine.level} <span> / </span> Phase{' '}
+                                    {engine.refinement}
+                                </p>
+                                <div class='engine-stats'>
+                                    {[
+                                        ...engine.main_properties,
+                                        ...engine.properties,
+                                    ].map((s) => (
+                                        <span
+                                            key={s.type}
+                                            class={
+                                                agent.recommendations?.stats.some(
+                                                    (r) => r.type === s.type,
+                                                )
+                                                    ? 'recommended-stat'
+                                                    : ''
+                                            }
+                                        >
+                                            {agent.recommendations?.stats.some(
+                                                (r) => r.type === s.type,
+                                            ) && <RecommendedMark />}
+                                            {statName(s)} <b>{s.value}</b>
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <p>No W-engine equipped</p>
+                    )}
+                </div>
+            </section>
+            <section
+                class='recommendation-panel'
+                aria-label={`${recommendations.source ?? 'Build'} recommended stats`}
+            >
+                <div>
+                    <div class='eyebrow'>
+                        {recommendations.source ?? 'Build'} recommended stats
+                        {fallback ? ' · fallback' : ''}
+                    </div>
+                    {recommendations.stats.length ? (
+                        <div class='recommended-chips'>
+                            {recommendations.stats.map((s) => (
+                                <span key={s.type} title={s.name}>
+                                    <RecommendedMark
+                                        source={
+                                            recommendations.source ?? undefined
+                                        }
+                                    />
+                                    {recommendedStatName(s)}
+                                </span>
+                            ))}
+                        </div>
+                    ) : (
+                        <p class='muted'>
+                            Recommendations unavailable for this imported Agent.
+                        </p>
+                    )}
+                    <p class='recommendation-help'>
+                        {fallback
+                            ? 'This import contains no usable HoYoLAB recommendation list. Showing the reviewed Prydwen build instead.'
+                            : '★ Highlights HoYoLAB’s recommendations for the equipped build.'}{' '}
+                        AP = Anomaly Proficiency.
+                    </p>
+                    {guidance && (
+                        <div class='recommendation-help'>
+                            <p>
+                                {Object.entries(guidance.mains)
+                                    .map(
+                                        ([slot, types]) =>
+                                            `Slot ${slot}: ${types.map((t) => guideStatNames[t] ?? t).join(' / ')}`,
+                                    )
+                                    .join(' · ')}
+                            </p>
+                            <p>
+                                Recommended 4-piece sets:{' '}
+                                {guidance.sets.join(', ')}
+                            </p>
+                            <p>
+                                <a
+                                    href={guidance.source!}
+                                    target='_blank'
+                                    rel='noreferrer'
+                                >
+                                    Prydwen build guide
+                                </a>{' '}
+                                · reviewed {guidance.reviewed}
+                            </p>
+                        </div>
+                    )}
+                </div>
+                {!fallback && agent.recommendations && (
+                    <div class='agent-roll-summary'>
+                        <strong>{agent.recommendations.rolls ?? '—'}</strong>
+                        <span>recommended rolls</span>
+                        <small>
+                            {agent.recommendations.upgrades != null
+                                ? `${agent.recommendations.upgrades} upgrade hits`
+                                : 'Roll counts unavailable'}{' '}
+                            · across {agent.discs.length} discs
+                        </small>
+                    </div>
+                )}
+            </section>
+            <BuildRatings agent={agent} profile={capContext} />
+            <section class='stats-section'>
+                <div class='section-heading'>
+                    <h2>Agent stats</h2>
+                    <span>As reported by HoYoLAB</span>
+                </div>
+                <div class='stat-grid'>
+                    {agent.properties.map((s) => (
+                        <div
+                            key={s.type}
+                            class={
+                                recommendedTotal(highlightedAgent, s.type)
+                                    ? 'recommended-stat recommended-total'
+                                    : ''
+                            }
+                            title={
+                                recommendedTotal(highlightedAgent, s.type)
+                                    ? 'Recommended disc stats contribute to this total; no target threshold is implied.'
+                                    : undefined
+                            }
+                        >
+                            <CapNote
+                                agent={agent}
+                                stat={s.type}
+                                context={capContext}
+                            />
+                            <span>
+                                {recommendedTotal(highlightedAgent, s.type) && (
+                                    <RecommendedMark
+                                        source={
+                                            recommendations.source ?? undefined
+                                        }
+                                    />
+                                )}
+                                {s.name}
+                            </span>
+                            <strong>{s.final ?? s.value}</strong>
+                        </div>
+                    ))}
+                </div>
+            </section>
+            <section class='skills-section'>
+                <div class='section-heading'>
+                    <h2>Skills</h2>
+                </div>
+                <div class='skill-grid'>
+                    {[...agent.skills]
+                        .sort(
+                            (a, b) =>
+                                [0, 2, 6, 1, 3, 5].indexOf(a.type) -
+                                [0, 2, 6, 1, 3, 5].indexOf(b.type),
+                        )
+                        .map((s) => (
+                            <details key={s.type}>
+                                <summary>
+                                    <span>{skillNames[s.type] ?? 'Skill'}</span>
+                                    <b>{s.level}</b>
+                                </summary>
+                                <div class='skill-copy'>
+                                    {s.items.map((i) => (
+                                        <div>
+                                            <h4>{clean(i.title)}</h4>
+                                            <p>{clean(i.text)}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+                        ))}
+                </div>
+            </section>
+            <section>
+                <div class='section-heading'>
+                    <h2>
+                        Equipped discs{' '}
+                        <span class='count'>{agent.discs.length}/6</span>
+                    </h2>
+                    <span>
+                        {agent.discs.length === 6
+                            ? 'All slots equipped'
+                            : `${6 - agent.discs.length} empty slots`}
+                    </span>
+                </div>
+                <p class='roll-legend'>
+                    Recommended rolls count initial substat occurrences plus
+                    upgrades; main stats are excluded. The +N badges show
+                    upgrades only.
+                </p>
+                <div class='disc-grid'>
+                    {Array.from({ length: 6 }, (_, i) => (
+                        <DiscCard
+                            key={i}
+                            ratingAgent={agent}
+                            profile={capContext}
+                            slot={i + 1}
+                            disc={agent.discs.find((d) => d.position === i + 1)}
+                        />
+                    ))}
+                </div>
+            </section>
+            <div class='effect-grid'>
+                <section>
+                    <div class='section-heading'>
+                        <h2>Set effects</h2>
+                    </div>
+                    {sets.length ? (
+                        sets.map((s) => {
+                            const count = agent.discs.filter(
+                                (d) => d.set_effect.id === s.id,
+                            ).length;
+                            return (
+                                <details class='effect'>
+                                    <summary>
+                                        <span>{s.name}</span>
+                                        <span class='count'>
+                                            {count} pieces
+                                        </span>
+                                    </summary>
+                                    <div>
+                                        <p class={count >= 2 ? '' : 'inactive'}>
+                                            <b>
+                                                2-piece{' '}
+                                                {count >= 2
+                                                    ? '· Active'
+                                                    : '· Inactive'}
+                                            </b>
+                                            {clean(s.two_piece_description)}
+                                        </p>
+                                        <p class={count >= 4 ? '' : 'inactive'}>
+                                            <b>
+                                                4-piece{' '}
+                                                {count >= 4
+                                                    ? '· Active'
+                                                    : '· Inactive'}
+                                            </b>
+                                            {clean(s.four_piece_description)}
+                                        </p>
+                                    </div>
+                                </details>
+                            );
+                        })
+                    ) : (
+                        <p class='muted'>
+                            Equip discs to activate set effects.
+                        </p>
+                    )}
+                </section>
+                <section>
+                    <div class='section-heading'>
+                        <h2>Build effects</h2>
+                    </div>
+                    {engine && (
+                        <details class='effect'>
+                            <summary>
+                                {engine.effect_title || 'W-engine effect'}
+                            </summary>
+                            <p>{clean(engine.effect_description)}</p>
+                        </details>
+                    )}
+                    <details class='effect'>
+                        <summary>
+                            Mindscape Cinema{' '}
+                            <span class='count'>{agent.rank}/6</span>
+                        </summary>
+                        <div>
+                            {agent.ranks.map((r) => (
+                                <p class={r.unlocked ? '' : 'inactive'}>
+                                    <b>
+                                        {r.position}. {r.name} ·{' '}
+                                        {r.unlocked ? 'Unlocked' : 'Locked'}
+                                    </b>
+                                    {clean(r.desc)}
+                                </p>
+                            ))}
+                        </div>
+                    </details>
+                </section>
+            </div>
+        </div>
+    );
+}
+
+function Inventory({
+    agents,
+    profiles,
+    onAgent,
+}: {
+    agents: Agent[];
+    profiles?: Record<string, Profile>;
+    onAgent: (id: number) => void;
+}) {
+    const [filters, setFilters] = useState({ ...emptyDiscFilters });
+    const entries = equippedDiscs(agents);
+    const visible = filterDiscs(entries, filters);
+    const sets = [
+        ...new Map(
+            entries.map(({ disc }) => [
+                disc.set_effect.id,
+                disc.set_effect.name,
+            ]),
+        ).entries(),
+    ].sort((a, b) => a[1].localeCompare(b[1]));
+    const mains = [
+        ...new Map(
+            entries.flatMap(({ disc }) =>
+                disc.main_properties.map((s) => [s.type, statName(s)] as const),
+            ),
+        ).entries(),
+    ].sort((a, b) => a[1].localeCompare(b[1]));
+    const change = (key: keyof typeof filters, value: string) =>
+        setFilters((old) => ({ ...old, [key]: value }));
+    const active = Object.values(filters).some(Boolean);
+    return (
+        <div class='inventory'>
+            <div class='inventory-toolbar'>
+                <label class='search'>
+                    <Icon name='search' size={18} />
+                    <input
+                        aria-label='Search discs'
+                        placeholder='Search discs or Agents…'
+                        value={filters.query}
+                        onInput={(e) => change('query', e.currentTarget.value)}
+                    />
+                </label>
+                <label class='select-field'>
+                    <span>Disc set</span>
+                    <select
+                        aria-label='Filter discs by set'
+                        value={filters.set}
+                        onChange={(e) => change('set', e.currentTarget.value)}
+                    >
+                        <option value=''>All sets</option>
+                        {sets.map(([id, name]) => (
+                            <option value={id}>{name}</option>
+                        ))}
+                    </select>
+                </label>
+                <label class='select-field'>
+                    <span>Slot</span>
+                    <select
+                        aria-label='Filter discs by slot'
+                        value={filters.slot}
+                        onChange={(e) => change('slot', e.currentTarget.value)}
+                    >
+                        <option value=''>All slots</option>
+                        {[1, 2, 3, 4, 5, 6].map((slot) => (
+                            <option value={slot}>Slot {slot}</option>
+                        ))}
+                    </select>
+                </label>
+                <label class='select-field'>
+                    <span>Main stat</span>
+                    <select
+                        aria-label='Filter discs by main stat'
+                        value={filters.main}
+                        onChange={(e) => change('main', e.currentTarget.value)}
+                    >
+                        <option value=''>All main stats</option>
+                        {mains.map(([id, name]) => (
+                            <option value={id}>{name}</option>
+                        ))}
+                    </select>
+                </label>
+                <label class='select-field'>
+                    <span>Equipped by</span>
+                    <select
+                        aria-label='Filter discs by wearer'
+                        value={filters.wearer}
+                        onChange={(e) =>
+                            change('wearer', e.currentTarget.value)
+                        }
+                    >
+                        <option value=''>All Agents</option>
+                        {agents
+                            .filter((a) => a.discs.length)
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map((a) => (
+                                <option value={a.id}>{a.name}</option>
+                            ))}
+                    </select>
+                </label>
+            </div>
+            <div class='section-heading'>
+                <h2>
+                    Equipped collection{' '}
+                    <span class='count' aria-live='polite'>
+                        {visible.length} / {entries.length}
+                    </span>
+                </h2>
+                {active ? (
+                    <button
+                        type='button'
+                        class='text-button'
+                        onClick={() => setFilters({ ...emptyDiscFilters })}
+                    >
+                        Clear filters
+                    </button>
+                ) : (
+                    <span>Currently equipped items only</span>
+                )}
+            </div>
+            {visible.length ? (
+                <div class='inventory-grid'>
+                    {visible.map(({ key, disc, wearer }) => (
+                        <DiscCard
+                            key={key}
+                            disc={disc}
+                            slot={disc.position}
+                            wearer={wearer}
+                            profile={profiles?.[wearer.id]}
+                            onWearer={() => onAgent(wearer.id)}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <div class='empty-state'>
+                    <Icon name='disc' size={38} />
+                    <h3>No discs match these filters</h3>
+                    <p>Try a different set, slot or main stat.</p>
+                    <button
+                        type='button'
+                        onClick={() => setFilters({ ...emptyDiscFilters })}
+                    >
+                        Clear filters
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function App() {
+    const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+    const [loadError, setLoadError] = useState('');
+    const [state, setState] = useState<ImportState | null>(null);
+    const [selected, setSelected] = useState<number | null>(null);
+    const [query, setQuery] = useState('');
+    const [role, setRole] = useState('');
+    const [equipment, setEquipment] = useState('');
+    const [view, setView] = useState('agents');
+    const refreshInFlight = useRef(false);
+    useEffect(() => {
+        if (snapshot)
+            return registerBuildTools(snapshot, (id) => {
+                setSelected(id);
+                setView('agents');
+                setQuery('');
+                setRole('');
+                setEquipment('');
+            });
+    }, [snapshot]);
+    async function load() {
+        try {
+            const s = await api<Snapshot>('/api/builds');
+            setSnapshot(s);
+            setLoadError('');
+            setSelected((old) =>
+                s.agents.some((a) => a.id === old)
+                    ? old
+                    : (s.agents.find((a) => a.discs.length === 6)?.id ??
+                      s.agents[0]?.id ??
+                      null),
+            );
+        } catch (e) {
+            setLoadError((e as Error).message);
+        }
+    }
+    useEffect(() => {
+        void load();
+        api<ImportState>('/api/import')
+            .then(setState)
+            .catch(() =>
+                setLoadError(
+                    'The local importer is unavailable. Start the app with npm run dev.',
+                ),
+            );
+    }, []);
+    useEffect(() => {
+        if (!state?.running) return;
+        const timer = setInterval(() => {
+            api<ImportState>('/api/import')
+                .then((s) => {
+                    setState(s);
+                    if (!s.running && s.outcome === 'success') void load();
+                })
+                .catch(() => {
+                    setState((old) =>
+                        old
+                            ? {
+                                  ...old,
+                                  running: false,
+                                  outcome: 'error',
+                                  message:
+                                      'Connection lost. Reload to check import status.',
+                              }
+                            : old,
+                    );
+                });
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [state?.running]);
+    async function refresh() {
+        if (refreshInFlight.current || state?.running) return;
+        refreshInFlight.current = true;
+        try {
+            const latest = await api<ImportState>('/api/import');
+            if (latest.running) {
+                setState(latest);
+                return;
+            }
+            setState({
+                ...latest,
+                running: true,
+                outcome: null,
+                message: 'Connecting to HoYoLAB…',
+            });
+            await api('/api/import', {
+                method: 'POST',
+                headers: { 'X-Import-Token': latest.token },
+            });
+        } catch (e) {
+            setState((old) => ({
+                ...old!,
+                running: false,
+                outcome: 'error',
+                message: (e as Error).message,
+            }));
+        } finally {
+            refreshInFlight.current = false;
+        }
+    }
+    const agents = snapshot?.agents ?? [];
+    const filtered = agents.filter(
+        (a) =>
+            `${a.name} ${a.full_name} ${a.faction_name}`
+                .toLowerCase()
+                .includes(query.toLowerCase()) &&
+            (!role || a.specialty === Number(role)) &&
+            (!equipment ||
+                (equipment === 'full'
+                    ? a.discs.length === 6
+                    : equipment === 'partial'
+                      ? a.discs.length > 0 && a.discs.length < 6
+                      : a.discs.length === 0)),
+    );
+    const agent = agents.find((a) => a.id === selected);
+    return (
+        <div class='app-shell'>
+            <aside class='rail'>
+                <a
+                    class='brand'
+                    href='/'
+                    aria-label='Drive home'
+                    onClick={(e) => {
+                        e.preventDefault();
+                        setView('agents');
+                    }}
+                >
+                    <Icon name='disc' size={32} />
+                    <b>DRIVE</b>
+                </a>
+                <nav aria-label='Main navigation'>
+                    <button
+                        type='button'
+                        class={view === 'agents' ? 'active' : ''}
+                        onClick={() => setView('agents')}
+                        aria-pressed={view === 'agents'}
+                    >
+                        <Icon name='agents' />
+                        <span>Agents</span>
+                    </button>
+                    <button
+                        type='button'
+                        class={view === 'discs' ? 'active' : ''}
+                        onClick={() => setView('discs')}
+                        aria-pressed={view === 'discs'}
+                    >
+                        <Icon name='disc' />
+                        <span>Discs</span>
+                    </button>
+                    <button
+                        type='button'
+                        class={view === 'optimizer' ? 'active' : ''}
+                        onClick={() => setView('optimizer')}
+                        aria-pressed={view === 'optimizer'}
+                    >
+                        <Icon name='agents' />
+                        <span>Optimize</span>
+                    </button>
+                </nav>
+                <span class='rail-bottom'>
+                    ZZZ
+                    <br />
+                    BUILD ARCHIVE
+                </span>
+            </aside>
+            <div class='workspace'>
+                <header class='topbar'>
+                    <div class='breadcrumb'>
+                        YOUR ACCOUNT <span>/</span>{' '}
+                        <b>
+                            {view === 'agents'
+                                ? 'AGENT BUILDS'
+                                : view === 'optimizer'
+                                  ? 'OPTIMIZATION'
+                                  : 'DISC INVENTORY'}
+                        </b>
+                    </div>
+                    <div class='account'>
+                        <span class='avatar-initial'>S</span>
+                        <div>
+                            <b>
+                                {snapshot?.account.nickname ?? 'Your account'}
+                            </b>
+                            <span>
+                                EU · UID {snapshot?.uid ?? '1506673790'}
+                            </span>
+                        </div>
+                    </div>
+                </header>
+                <div class='overview'>
+                    <div>
+                        <h2>
+                            {view === 'agents'
+                                ? 'Agent builds'
+                                : view === 'optimizer'
+                                  ? 'Optimize builds'
+                                  : 'Disc inventory'}
+                            <span class='yellow-dot' />
+                        </h2>
+                        <p>
+                            {snapshot
+                                ? `${snapshot.summary.agents} Agents`
+                                : 'Your equipped builds'}{' '}
+                            <span> / </span> {snapshot?.summary.discs ?? '—'}{' '}
+                            discs <span> / </span>{' '}
+                            {snapshot?.summary.wEngines ?? '—'} W-engines
+                        </p>
+                    </div>
+                    <div class='sync'>
+                        <div>
+                            <span class='sync-label'>LOCAL SNAPSHOT</span>
+                            <time dateTime={snapshot?.completedAt}>
+                                {snapshot
+                                    ? `Imported ${date(snapshot.completedAt)}`
+                                    : 'No import loaded'}
+                            </time>
+                        </div>
+                        <button
+                            type='button'
+                            class='primary'
+                            disabled={state?.running}
+                            onClick={refresh}
+                        >
+                            <span class={state?.running ? 'spin' : ''}>
+                                <Icon name='refresh' size={17} />
+                            </span>
+                            {state?.running ? 'Importing…' : 'Refresh builds'}
+                        </button>
+                    </div>
+                </div>
+                <div class='mobile-import-time'>
+                    <time dateTime={snapshot?.completedAt}>
+                        {snapshot
+                            ? `Local snapshot · Imported ${date(snapshot.completedAt)}`
+                            : 'No import loaded'}
+                    </time>
+                </div>
+                <DrivePanel
+                    snapshot={snapshot}
+                    importing={!!state?.running}
+                    onRestore={load}
+                />
+                {state?.message && (
+                    <div
+                        role='status'
+                        class={`notice ${state.outcome === 'error' ? 'error' : ''}`}
+                    >
+                        {state.message}
+                    </div>
+                )}
+                {loadError && (
+                    <div class='notice error' role='alert'>
+                        {loadError}{' '}
+                        <button type='button' onClick={load}>
+                            Retry
+                        </button>
+                    </div>
+                )}
+                {snapshot && (
+                    <div hidden={view !== 'optimizer'}>
+                        <Optimizer
+                            key={`${snapshot.uid}:${snapshot.completedAt}`}
+                            snapshot={snapshot}
+                            importing={!!state?.running}
+                            onSave={load}
+                        />
+                    </div>
+                )}
+                {!snapshot && !loadError ? (
+                    <div class='loading'>Loading your equipped builds…</div>
+                ) : view === 'optimizer' && snapshot ? null : view ===
+                  'agents' ? (
+                    <div class='build-layout'>
+                        <aside class='roster'>
+                            <div class='roster-controls'>
+                                <label class='search'>
+                                    <Icon name='search' size={18} />
+                                    <input
+                                        aria-label='Search Agents'
+                                        placeholder='Search Agents…'
+                                        value={query}
+                                        onInput={(e) =>
+                                            setQuery(e.currentTarget.value)
+                                        }
+                                    />
+                                    {query && (
+                                        <button
+                                            type='button'
+                                            aria-label='Clear Agent search'
+                                            onClick={() => setQuery('')}
+                                        >
+                                            <Icon name='close' size={16} />
+                                        </button>
+                                    )}
+                                </label>
+                                <div class='filter-row'>
+                                    <select
+                                        aria-label='Filter Agents by role'
+                                        value={role}
+                                        onChange={(e) =>
+                                            setRole(e.currentTarget.value)
+                                        }
+                                    >
+                                        <option value=''>All roles</option>
+                                        {Object.entries(roles).map(
+                                            ([id, name]) => (
+                                                <option value={id}>
+                                                    {name}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
+                                    <select
+                                        aria-label='Filter Agents by equipment'
+                                        value={equipment}
+                                        onChange={(e) =>
+                                            setEquipment(e.currentTarget.value)
+                                        }
+                                    >
+                                        <option value=''>All builds</option>
+                                        <option value='full'>
+                                            Fully equipped
+                                        </option>
+                                        <option value='partial'>
+                                            Partly equipped
+                                        </option>
+                                        <option value='empty'>No discs</option>
+                                    </select>
+                                </div>
+                                <div class='roster-caption'>
+                                    <span>OWNED AGENTS</span>
+                                    <span>
+                                        {filtered.length} / {agents.length}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class='roster-list'>
+                                {filtered.map((a) => (
+                                    <button
+                                        type='button'
+                                        class={`agent-row ${selected === a.id ? 'selected' : ''}`}
+                                        onClick={() => setSelected(a.id)}
+                                        aria-pressed={selected === a.id}
+                                        key={a.id}
+                                    >
+                                        <div class='portrait'>
+                                            <Picture
+                                                src={a.square_icon}
+                                                alt=''
+                                            />
+                                            <span>{a.rarity}</span>
+                                        </div>
+                                        <div class='row-info'>
+                                            <strong>{a.name}</strong>
+                                            <span>
+                                                {roles[a.specialty]} <i>·</i>{' '}
+                                                Lv. {a.level}
+                                            </span>
+                                            <div
+                                                role='img'
+                                                class='slot-dots'
+                                                aria-label={`${a.discs.length} of 6 slots equipped`}
+                                            >
+                                                {Array.from(
+                                                    { length: 6 },
+                                                    (_, i) => (
+                                                        <i
+                                                            class={
+                                                                a.discs.some(
+                                                                    (d) =>
+                                                                        d.position ===
+                                                                        i + 1,
+                                                                )
+                                                                    ? 'filled'
+                                                                    : ''
+                                                            }
+                                                        />
+                                                    ),
+                                                )}
+                                            </div>
+                                        </div>
+                                        <span class='cinema'>M{a.rank}</span>
+                                    </button>
+                                ))}
+                                {!filtered.length && (
+                                    <div class='empty-state'>
+                                        <h3>No matching Agents</h3>
+                                        <button
+                                            type='button'
+                                            onClick={() => {
+                                                setQuery('');
+                                                setRole('');
+                                                setEquipment('');
+                                            }}
+                                        >
+                                            Clear filters
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </aside>
+                        {agent ? (
+                            <AgentDetail
+                                agent={agent}
+                                capContext={recommendedProfile(
+                                    agent,
+                                    snapshot?.optimizer?.profiles[agent.id],
+                                )}
+                            />
+                        ) : (
+                            <div class='empty-state'>
+                                No Agent builds available yet.
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <Inventory
+                        agents={agents}
+                        profiles={Object.fromEntries(
+                            agents.map((a) => [
+                                a.id,
+                                recommendedProfile(
+                                    a,
+                                    snapshot?.optimizer?.profiles[a.id],
+                                ),
+                            ]),
+                        )}
+                        onAgent={(id) => {
+                            setSelected(id);
+                            setView('agents');
+                            setQuery('');
+                            setRole('');
+                            setEquipment('');
+                            window.scrollTo({ top: 0 });
+                        }}
+                    />
+                )}
+                <footer>
+                    <span>
+                        ZENLESS ZONE ZERO <b> / </b> PERSONAL BUILD ARCHIVE
+                    </span>
+                    <span>
+                        Equipped items only ·{' '}
+                        {snapshot?.summary.bangboos ?? '—'} Bangboos imported
+                    </span>
+                </footer>
+            </div>
+        </div>
+    );
+}
+render(<App />, document.getElementById('app')!);

@@ -1,0 +1,23 @@
+export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+    let r: Response;
+    try {
+        r = await fetch(path, {
+            ...options,
+            signal: AbortSignal.timeout(30000),
+        });
+    } catch {
+        throw new Error(
+            'Could not reach the local importer. Check that the app is running, then retry.',
+        );
+    }
+    if (!r.headers.get('Content-Type')?.includes('application/json'))
+        throw new Error(
+            'The local importer is unavailable. Restart the app and try again.',
+        );
+    const data = await r.json();
+    if (!r.ok)
+        throw new Error(
+            data.error || 'The local importer could not complete the request.',
+        );
+    return data;
+}

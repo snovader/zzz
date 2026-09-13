@@ -1,0 +1,28 @@
+{
+    "name": "zzz-drive",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "scripts": {
+        "dev": "node scripts/dev.mjs",
+        "build": "tsc --noEmit && vite build",
+        "preview": "node scripts/dev.mjs --preview",
+        "test": "node --test tests/*.test.mjs && uv run --locked python -m unittest discover -s tests -p 'test_*.py'",
+        "format": "biome format --write .",
+        "format:check": "biome format .",
+        "lint": "biome lint --error-on-warnings .",
+        "lint:fix": "biome lint --write .",
+        "check": "biome check --error-on-warnings .",
+        "check:fix": "biome check --write ."
+    },
+    "dependencies": {
+        "preact": "^10.29.8"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "2.5.13",
+        "@preact/preset-vite": "^2.10.6",
+        "@types/node": "^26.5.1",
+        "typescript": "^7.0.2",
+        "vite": "^8.3.0"
+    }
+}
