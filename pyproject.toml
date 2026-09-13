@@ -1,0 +1,9 @@
+[project]
+name = "zzz-build-importer"
+version = "0.1.0"
+description = "Local HoYoLAB equipped-build importer for the ZZZ optimizer"
+requires-python = ">=3.11"
+dependencies = [
+    "genshin>=1.7.30",
+    "python-dotenv>=1.2.3",
+]
