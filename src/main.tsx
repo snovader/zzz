@@ -1,22 +1,33 @@
 import { render } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { AndroidImportPanel } from './AndroidImportPanel.tsx';
 import { CapNote } from './CapNote.tsx';
+import { DiscEditor, type DiscEditorMode } from './DiscEditor.tsx';
 import { DrivePanel } from './DrivePanel.tsx';
+import type { DiscEntry } from './data.ts';
 import {
     clean,
+    deletedDiscs,
     emptyDiscFilters,
-    equippedDiscs,
     filterDiscs,
+    inventoryDiscs,
     recommendedStatName,
     recommendedTotal,
+    sortDiscs,
     statName,
 } from './data.ts';
+import { discImageSource } from './disc-assets.ts';
 import { guideStatNames } from './guides.ts';
+import {
+    type DiscAgentMatch,
+    inventoryRecommendations,
+} from './inventory-recommendations.ts';
 import { api } from './local-api.ts';
 import { Optimizer } from './OptimizerPanel.tsx';
 import type { Profile } from './optimizer.ts';
 import { BuildRatings, DiscRating } from './RatingPanel.tsx';
 import {
+    discWithRecommendations,
     displayRecommendations,
     recommendedProfile,
 } from './recommendations.ts';
@@ -119,6 +130,29 @@ function Picture({
         />
     );
 }
+function DiscPicture({ disc }: { disc: Disc }) {
+    const [failed, setFailed] = useState<Set<string>>(() => new Set());
+    const src = discImageSource(disc, failed);
+    if (!src)
+        return (
+            <span
+                class='disc-image-placeholder'
+                title='Disc artwork unavailable'
+            >
+                <Icon name='disc' size={30} />
+            </span>
+        );
+    return (
+        <img
+            key={src}
+            src={src}
+            alt=''
+            loading='lazy'
+            referrerPolicy='no-referrer'
+            onError={() => setFailed((old) => new Set([...old, src]))}
+        />
+    );
+}
 function RecommendedMark({ source = 'HoYoLAB' }: { source?: string }) {
     return (
         <span
@@ -131,7 +165,13 @@ function RecommendedMark({ source = 'HoYoLAB' }: { source?: string }) {
         </span>
     );
 }
-function StatRows({ stats }: { stats: Stat[] }) {
+function StatRows({
+    stats,
+    recommendationSource,
+}: {
+    stats: Stat[];
+    recommendationSource?: string;
+}) {
     return (
         <dl class='stat-rows'>
             {stats.map((s) => (
@@ -140,7 +180,9 @@ function StatRows({ stats }: { stats: Stat[] }) {
                     class={s.recommended ? 'recommended-stat' : ''}
                 >
                     <dt>
-                        {s.recommended && <RecommendedMark />}
+                        {s.recommended && (
+                            <RecommendedMark source={recommendationSource} />
+                        )}
                         {statName(s)}
                     </dt>
                     <dd>
@@ -168,6 +210,11 @@ function DiscCard({
     onWearer,
     ratingAgent,
     profile,
+    onEdit,
+    onDelete,
+    edited,
+    agentMatches,
+    onAgentMatch,
 }: {
     disc?: Disc;
     slot: number;
@@ -175,7 +222,13 @@ function DiscCard({
     onWearer?: () => void;
     ratingAgent?: Agent;
     profile?: Profile;
+    onEdit?: () => void;
+    onDelete?: () => void;
+    edited?: boolean;
+    agentMatches?: DiscAgentMatch[];
+    onAgentMatch?: (id: number) => void;
 }) {
+    const [matchesExpanded, setMatchesExpanded] = useState(false);
     if (!disc)
         return (
             <article class='disc-card empty-disc'>
@@ -185,32 +238,44 @@ function DiscCard({
                 <p>Slot {slot} is empty</p>
             </article>
         );
+    const recommendationAgent = ratingAgent ?? wearer;
+    const recommended = recommendationAgent
+        ? discWithRecommendations(recommendationAgent, disc, profile)
+        : { disc, source: null };
+    const displayedDisc = recommended.disc;
+    const recommendationSource = recommended.source ?? undefined;
     return (
         <article class='disc-card'>
             <div class='disc-head'>
-                <Picture src={disc.icon} alt='' />
+                <DiscPicture disc={displayedDisc} />
                 <div>
                     <span class='eyebrow'>
-                        SLOT {slot} <span class='rank'>{disc.rarity}</span>
+                        SLOT {slot}{' '}
+                        <span class='rank'>{displayedDisc.rarity}</span>
                     </span>
-                    <h3>{disc.set_effect.name}</h3>
+                    <h3>{displayedDisc.set_effect.name}</h3>
                 </div>
-                <span class='disc-level'>+{disc.level}</span>
+                <span class='disc-level'>+{displayedDisc.level}</span>
             </div>
             <div
-                class={`main-stat ${disc.main_properties.some((s) => s.recommended) ? 'recommended-stat' : ''}`}
+                class={`main-stat ${displayedDisc.main_properties.some((s) => s.recommended) ? 'recommended-stat' : ''}`}
             >
                 <span>
-                    {disc.main_properties.some((s) => s.recommended) && (
-                        <RecommendedMark />
-                    )}
-                    {disc.main_properties.map(statName).join(' / ')}
+                    {displayedDisc.main_properties.some(
+                        (s) => s.recommended,
+                    ) && <RecommendedMark source={recommendationSource} />}
+                    {displayedDisc.main_properties.map(statName).join(' / ')}
                 </span>
                 <strong>
-                    {disc.main_properties.map((s) => s.value).join(' / ')}
+                    {displayedDisc.main_properties
+                        .map((s) => s.value)
+                        .join(' / ')}
                 </strong>
             </div>
-            <StatRows stats={disc.properties} />
+            <StatRows
+                stats={displayedDisc.properties}
+                recommendationSource={recommendationSource}
+            />
             <div
                 class='disc-roll-summary'
                 title='HoYoLAB recommended substats for the equipped Agent; total rolls include each substat’s initial occurrence. Main stats are excluded.'
@@ -231,7 +296,7 @@ function DiscCard({
             {(ratingAgent ?? wearer) && (
                 <DiscRating
                     agent={(ratingAgent ?? wearer)!}
-                    disc={disc}
+                    disc={displayedDisc}
                     profile={profile}
                 />
             )}
@@ -242,6 +307,77 @@ function DiscCard({
                     <Icon name='arrow' size={15} />
                 </button>
             )}
+            {onEdit && (
+                <div class='disc-card-actions'>
+                    {edited && <span class='muted'>Edited locally</span>}
+                    <button type='button' onClick={onEdit}>
+                        Edit
+                    </button>
+                    <button
+                        type='button'
+                        class='danger-button'
+                        onClick={onDelete}
+                    >
+                        Delete
+                    </button>
+                </div>
+            )}
+            {agentMatches &&
+                (agentMatches.length ? (
+                    <details
+                        class='disc-agent-matches'
+                        onToggle={(event) =>
+                            setMatchesExpanded(event.currentTarget.open)
+                        }
+                    >
+                        <summary>
+                            {agentMatches.length} recommended{' '}
+                            {agentMatches.length === 1 ? 'agent' : 'agents'}
+                        </summary>
+                        <p class='muted'>
+                            Recommended set: {displayedDisc.set_effect.name}
+                        </p>
+                        {matchesExpanded && (
+                            <ul>
+                                {agentMatches.map(
+                                    ({ agent, main, substats }) => (
+                                        <li key={agent.id}>
+                                            <button
+                                                type='button'
+                                                class='text-button'
+                                                onClick={() =>
+                                                    onAgentMatch?.(agent.id)
+                                                }
+                                            >
+                                                {agent.name}
+                                            </button>
+                                            {main.length > 0 && (
+                                                <span>
+                                                    Main:{' '}
+                                                    {main
+                                                        .map(statName)
+                                                        .join(', ')}
+                                                </span>
+                                            )}
+                                            {substats.length > 0 && (
+                                                <span>
+                                                    Substats:{' '}
+                                                    {substats
+                                                        .map(statName)
+                                                        .join(', ')}
+                                                </span>
+                                            )}
+                                        </li>
+                                    ),
+                                )}
+                            </ul>
+                        )}
+                    </details>
+                ) : (
+                    <p class='disc-agent-matches muted'>
+                        No matching agent recommendations
+                    </p>
+                ))}
         </article>
     );
 }
@@ -607,17 +743,34 @@ function AgentDetail({
 }
 
 function Inventory({
-    agents,
+    snapshot,
     profiles,
     onAgent,
+    onReload,
+    importing,
 }: {
-    agents: Agent[];
+    snapshot: Snapshot;
     profiles?: Record<string, Profile>;
     onAgent: (id: number) => void;
+    onReload: () => Promise<void>;
+    importing: boolean;
 }) {
+    const agents = snapshot.agents;
     const [filters, setFilters] = useState({ ...emptyDiscFilters });
-    const entries = equippedDiscs(agents);
-    const visible = filterDiscs(entries, filters);
+    const entries = useMemo(() => inventoryDiscs(snapshot), [snapshot]);
+    const deleted = sortDiscs(deletedDiscs(snapshot));
+    const [editor, setEditor] = useState<{
+        entry: DiscEntry;
+        mode: DiscEditorMode;
+    } | null>(null);
+    const matches = useMemo(
+        () => inventoryRecommendations(entries, agents, profiles),
+        [entries, agents, profiles],
+    );
+    const recommendedKeys = new Set(
+        [...matches].filter(([, agents]) => agents.length).map(([key]) => key),
+    );
+    const visible = sortDiscs(filterDiscs(entries, filters, recommendedKeys));
     const sets = [
         ...new Map(
             entries.map(({ disc }) => [
@@ -638,6 +791,37 @@ function Inventory({
     const active = Object.values(filters).some(Boolean);
     return (
         <div class='inventory'>
+            <label class='select-field inventory-recommendation-filter'>
+                <span>Agent recommendations</span>
+                <select
+                    aria-label='Filter discs by agent recommendations'
+                    value={filters.recommendation}
+                    onChange={(e) => {
+                        const recommendation = e.currentTarget.value;
+                        setFilters((old) => ({
+                            ...old,
+                            recommendation,
+                            wearer: recommendation ? 'unequipped' : '',
+                        }));
+                    }}
+                >
+                    <option value=''>All discs</option>
+                    <option value='with'>
+                        With recommended agents · Unequipped
+                    </option>
+                    <option value='without'>
+                        Without recommendations · Unequipped
+                    </option>
+                </select>
+                <p class='muted'>
+                    For the same owned agent, a disc must belong to a
+                    recommended set. Slots 1–3 need at least one preferred
+                    substat; slots 4–6 require a preferred main stat for that
+                    slot (any listed alternative qualifies). Upgrade value and
+                    full set bonuses are not checked. Both recommendation views
+                    exclude equipped discs.
+                </p>
+            </label>
             <div class='inventory-toolbar'>
                 <label class='search'>
                     <Icon name='search' size={18} />
@@ -692,11 +876,13 @@ function Inventory({
                     <select
                         aria-label='Filter discs by wearer'
                         value={filters.wearer}
+                        disabled={!!filters.recommendation}
                         onChange={(e) =>
                             change('wearer', e.currentTarget.value)
                         }
                     >
                         <option value=''>All Agents</option>
+                        <option value='unequipped'>Unequipped</option>
                         {agents
                             .filter((a) => a.discs.length)
                             .sort((a, b) => a.name.localeCompare(b.name))
@@ -708,7 +894,7 @@ function Inventory({
             </div>
             <div class='section-heading'>
                 <h2>
-                    Equipped collection{' '}
+                    Available collection{' '}
                     <span class='count' aria-live='polite'>
                         {visible.length} / {entries.length}
                     </span>
@@ -722,21 +908,46 @@ function Inventory({
                         Clear filters
                     </button>
                 ) : (
-                    <span>Currently equipped items only</span>
+                    <span>
+                        {snapshot.discInventory
+                            ? 'Equipped and accepted Android scans'
+                            : 'Currently equipped items only'}
+                    </span>
                 )}
             </div>
             {visible.length ? (
                 <div class='inventory-grid'>
-                    {visible.map(({ key, disc, wearer }) => (
-                        <DiscCard
-                            key={key}
-                            disc={disc}
-                            slot={disc.position}
-                            wearer={wearer}
-                            profile={profiles?.[wearer.id]}
-                            onWearer={() => onAgent(wearer.id)}
-                        />
-                    ))}
+                    {visible.map((entry) => {
+                        const { key, disc, wearer } = entry;
+                        return (
+                            <DiscCard
+                                key={key}
+                                disc={disc}
+                                slot={disc.position}
+                                edited={entry.edited}
+                                agentMatches={matches.get(key)}
+                                onAgentMatch={onAgent}
+                                onEdit={
+                                    importing
+                                        ? undefined
+                                        : () =>
+                                              setEditor({ entry, mode: 'edit' })
+                                }
+                                onDelete={() =>
+                                    setEditor({ entry, mode: 'delete' })
+                                }
+                                wearer={wearer ?? undefined}
+                                profile={
+                                    wearer ? profiles?.[wearer.id] : undefined
+                                }
+                                onWearer={
+                                    wearer
+                                        ? () => onAgent(wearer.id)
+                                        : undefined
+                                }
+                            />
+                        );
+                    })}
                 </div>
             ) : (
                 <div class='empty-state'>
@@ -750,6 +961,43 @@ function Inventory({
                         Clear filters
                     </button>
                 </div>
+            )}
+            {deleted.length > 0 && (
+                <details class='deleted-discs'>
+                    <summary>Deleted discs ({deleted.length})</summary>
+                    <p>
+                        These records are excluded from optimization. Restoring
+                        brings back the original imported stats.
+                    </p>
+                    {deleted.map((entry) => (
+                        <div key={entry.key} class='deleted-disc'>
+                            <span>
+                                {entry.disc.set_effect.name} · Slot{' '}
+                                {entry.disc.position} · +{entry.disc.level} ·{' '}
+                                {entry.wearer?.name ?? 'Unequipped'} · ID …
+                                {entry.key.slice(-8)}
+                            </span>
+                            <button
+                                type='button'
+                                disabled={importing}
+                                onClick={() =>
+                                    setEditor({ entry, mode: 'restore' })
+                                }
+                            >
+                                Restore
+                            </button>
+                        </div>
+                    ))}
+                </details>
+            )}
+            {editor && (
+                <DiscEditor
+                    key={`${editor.entry.key}:${editor.mode}`}
+                    entry={editor.entry}
+                    mode={editor.mode}
+                    onClose={() => setEditor(null)}
+                    onSaved={onReload}
+                />
             )}
         </div>
     );
@@ -775,7 +1023,7 @@ function App() {
                 setEquipment('');
             });
     }, [snapshot]);
-    async function load() {
+    async function load(rethrow = false) {
         try {
             const s = await api<Snapshot>('/api/builds');
             setSnapshot(s);
@@ -789,6 +1037,7 @@ function App() {
             );
         } catch (e) {
             setLoadError((e as Error).message);
+            if (rethrow) throw e;
         }
     }
     useEffect(() => {
@@ -997,6 +1246,11 @@ function App() {
                     importing={!!state?.running}
                     onRestore={load}
                 />
+                <AndroidImportPanel
+                    snapshot={snapshot}
+                    importing={!!state?.running}
+                    onAccept={load}
+                />
                 {state?.message && (
                     <div
                         role='status'
@@ -1008,7 +1262,7 @@ function App() {
                 {loadError && (
                     <div class='notice error' role='alert'>
                         {loadError}{' '}
-                        <button type='button' onClick={load}>
+                        <button type='button' onClick={() => void load()}>
                             Retry
                         </button>
                     </div>
@@ -1016,7 +1270,7 @@ function App() {
                 {snapshot && (
                     <div hidden={view !== 'optimizer'}>
                         <Optimizer
-                            key={`${snapshot.uid}:${snapshot.completedAt}`}
+                            key={`${snapshot.uid}:${snapshot.completedAt}:${snapshot.discEdits?.updatedAt ?? ''}`}
                             snapshot={snapshot}
                             importing={!!state?.running}
                             onSave={load}
@@ -1172,7 +1426,9 @@ function App() {
                     </div>
                 ) : (
                     <Inventory
-                        agents={agents}
+                        snapshot={snapshot!}
+                        onReload={() => load(true)}
+                        importing={!!state?.running}
                         profiles={Object.fromEntries(
                             agents.map((a) => [
                                 a.id,
@@ -1197,8 +1453,10 @@ function App() {
                         ZENLESS ZONE ZERO <b> / </b> PERSONAL BUILD ARCHIVE
                     </span>
                     <span>
-                        Equipped items only ·{' '}
-                        {snapshot?.summary.bangboos ?? '—'} Bangboos imported
+                        {snapshot?.discInventory
+                            ? 'Accepted Android inventory + equipped builds'
+                            : 'Equipped items only'}{' '}
+                        · {snapshot?.summary.bangboos ?? '—'} Bangboos imported
                     </span>
                 </footer>
             </div>

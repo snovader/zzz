@@ -5,6 +5,7 @@ import { defaultProfile } from './optimizer.ts';
 import { recommendedProfile } from './recommendations.ts';
 import { SearchPanel } from './SearchPanel.tsx';
 import type { Snapshot } from './types.ts';
+import { UpgradePanel } from './UpgradePanel.tsx';
 
 export function QuickOptimize({
     snapshot,
@@ -379,6 +380,14 @@ export function QuickOptimize({
                     </div>
                 </section>
             )}
+            {selected.length ? (
+                <UpgradePanel
+                    snapshot={snapshot}
+                    settings={resolved}
+                    selected={selected}
+                    importing={importing}
+                />
+            ) : null}
             {selected.length ? (
                 <SearchPanel
                     snapshot={snapshot}

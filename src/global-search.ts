@@ -89,7 +89,7 @@ export function searchGlobal(
     for (const id of ids) {
         const build = run(
             id,
-            pool.filter((e) => e.wearer.id === id),
+            pool.filter((e) => e.wearer?.id === id),
             1,
         ).builds[0];
         if (build) {

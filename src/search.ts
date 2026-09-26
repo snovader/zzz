@@ -1,5 +1,5 @@
 import type { DiscEntry } from './data.ts';
-import { equippedDiscs } from './data.ts';
+import { inventoryDiscs } from './data.ts';
 import { searchGlobal } from './global-search.ts';
 import type { OptimizerSettings, Profile } from './optimizer.ts';
 import {
@@ -120,7 +120,7 @@ export function searchAgent(
             'At least one slot has no available disc after locks, main-stat rules and earlier allocations.';
         return result;
     }
-    const original = equippedKeys(agent),
+    const original = equippedKeys(agent, snapshot),
         currentCounts = setCounts(agent.discs);
     const requirements: Record<string, number> = {};
     // Preserve existing 4-piece activation: conditional effects remain frozen.
@@ -342,8 +342,8 @@ export function allocate(
     if (output.errors.length) return output;
     const globalMode =
         mode === 'balanced' || mode === 'weighted' || mode === 'specialty';
-    const pool = equippedDiscs(snapshot.agents).filter(
-        (e) => allowDonors || order.includes(e.wearer.id),
+    const pool = inventoryDiscs(snapshot).filter(
+        (e) => allowDonors || e.wearer === null || order.includes(e.wearer.id),
     );
     if (request.roster) {
         if (
@@ -394,8 +394,8 @@ export function allocate(
         for (const key of result.builds[0].keys) used.add(key);
     // Non-selected Agents keep only discs not reassigned by this proposal.
     for (const agent of snapshot.agents)
-        output.assignments[agent.id] = equippedKeys(agent).map((key) =>
-            used.has(key) ? '' : key,
+        output.assignments[agent.id] = equippedKeys(agent, snapshot).map(
+            (key) => (used.has(key) ? '' : key),
         );
     for (const result of output.results)
         output.assignments[result.agentId] = result.builds[0].keys;

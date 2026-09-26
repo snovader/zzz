@@ -1,7 +1,8 @@
 # ZZZ Drive Disc Optimizer
 
-A local Vite + Preact app for inspecting currently equipped ZZZ builds, backed by
-a Python HoYoLAB importer, with manual Google Drive saves and version history.
+A local Vite + Preact app for inspecting ZZZ builds and an accepted Drive Disc
+inventory, backed by a Python HoYoLAB importer and local Android OCR, with manual
+Google Drive saves and version history.
 The Compare workspace supports six-slot search, priority allocation, balanced
 allocation and weighted global allocation using configurable stat preferences.
 
@@ -21,8 +22,30 @@ Open `http://127.0.0.1:5173`. This starts Vite and the local build API on
 - Inspect imported stats, skill levels and descriptions, Mindscapes, W-engines,
   set effects, and all six disc slots. Skill numbers are displayed as returned
   by HoYoLAB; the app does not yet reconstruct stats or simulate combat buffs.
-- Filter equipped discs by set, slot, main stat, wearer, or search text.
+- Filter equipped and accepted scanned discs by set, slot, main stat, wearer,
+  unequipped status, or search text.
+- Disc lists sort by set name, slot ascending, then level descending, including
+  filtered views and deleted records. Identical copies remain separate.
 - Select a disc's wearer to open that Agent's full build.
+- In Discs, **Agent recommendations** filters to unequipped discs with or without
+  matching owned agents. Every match needs a recommended set. Slots 1–3 also
+  need at least one preferred substat; slots 4–6 require a preferred main stat
+  for that slot, accepting any listed alternative, even with no matching
+  substats. Good substats cannot compensate for the wrong main stat in slots
+  4–6. All matches must belong to the same agent. Both views
+  exclude equipped discs and combine with the other inventory filters. Expand a
+  card's recommended agents to see the matching main/substat lines.
+
+  Substats use the same HoYoLAB recommendation list (or Prydwen fallback) as the
+  existing highlights; main stats use slot-specific guide alternatives, with a
+  saved main-stat requirement taking precedence. Missing main guidance does not
+  invent alternatives. Sets use the guide's recommended set list; missing set
+  guidance yields no match, and merely wearing a set does not recommend it.
+  Set names tolerate capitalization, whitespace and apostrophe typography, not
+  fuzzy or partial matches. Flat and percentage stats are distinct. These are
+  set-and-stat matches, independent of disc level: not upgrade recommendations
+  or a guarantee of a better build. No match means no match in the current owned
+  roster and known preferences, not that the disc should be discarded.
 - Refresh builds from HoYoLAB with progress shown in the app. The previous
   complete import remains visible until a new complete import is available.
 - Save builds to Google Drive and load earlier versions, with a local backup
@@ -30,6 +53,13 @@ Open `http://127.0.0.1:5173`. This starts Vite and the local build API on
 
 The app stays local for this milestone. Game images load from their imported
 HoYoverse asset URLs; fonts load from Google Fonts, with local fallbacks.
+Disc cards fall back to Enka.Network set artwork when an imported icon is empty
+or fails to load. `src/disc-assets.ts` maps the scanner's 30 known set IDs to the
+[Enka equipment metadata](https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/equipments.json)
+asset paths. This covers existing scans and restored archives without rewriting
+records or needing a phone/reimport. Failed or unknown artwork displays a generic
+disc symbol, with no repeated retries. These image requests omit the referrer;
+no account snapshot or credentials are sent to Enka.Network.
 
 `npm run build` checks TypeScript and produces the frontend. `npm run preview`
 serves that build alongside the same local API. `npm test` checks filtering,
@@ -276,6 +306,43 @@ The importer verifies that the authenticated account owns the configured ZZZ UID
 then fetches all owned Agents, their equipped builds, and Bangboos. Requests have
 30-second timeouts. Agent detail requests run sequentially.
 
+### Editing and deleting imported discs
+
+In **Discs**, each available disc has **Edit** and **Delete** actions. Editing
+supports level, main stat and substat types/values, including adding a newly
+revealed fourth substat. Main values follow level changes automatically; enter
+the actual substats after upgrading. Flat and percentage stats are separate.
+The local backend validates rank/slot rules, level limits, values and roll totals;
+derived roll counts are not treated as observed upgrade markers.
+
+Corrections immediately feed all optimizer modes and upgrade suggestions. Each
+correction targets one inventory identity, never every disc with identical stats.
+Deletion requires confirmation and excludes that identity from allocation;
+**Deleted discs → Restore** brings back its original imported record. Edited
+cards are labeled and offer **Reset to imported**. No phone connection is needed,
+and none of these actions changes the game.
+
+The optional schema-v1 `discEdits` extension stores local replacements and deletion
+markers separately from original HoYoLAB/scan observations. Equipped originals
+remain the baseline for imported aggregate Agent totals; the Agent build pages
+still show the original import. Deleted scanned equipment cannot reappear through
+its reconciled HoYoLAB observation. Preferences and physical identities remain
+intact; optimizer trials are reset when corrections change.
+
+Drive save/restore includes corrections and deletions; older archives without
+them remain compatible. HoYoLAB refresh and partial scans preserve corrections
+while the underlying observation is unchanged. A changed source observation
+(such as a newly scanned upgrade or replacement in a HoYoLAB-only slot) takes
+precedence: the old correction or deletion no longer applies. A new physical
+identity is independent even if its stats are identical. Archive restore restores
+the edits from that archive, not newer local corrections.
+
+Every edit/delete/reset makes a private local backup at
+`data/imports/before-disc-edit-<timestamp>.json` before atomically replacing the
+active snapshot. A stale editor is rejected if inventory or preferences changed;
+close it, reload and retry. Backups and originals are retained for recovery; a
+delete is not secure erasure. Do not commit these files or scan captures.
+
 Complete imports are saved atomically to `data/latest.json` and a timestamped file
 in `data/imports/`. Partial imports are saved only to the timestamped file and
 return exit code 2; the last complete snapshot is preserved. Authentication or
@@ -312,6 +379,94 @@ checked-in `uv.lock`; review this adapter when upgrading the dependency.
 permissions. Cookies are used only for requests to HoYoLAB/HoYoverse and are not
 written into snapshots. Never expose them through `VITE_*` variables or upload
 them as part of Google Drive saves.
+
+## Import Drive Discs from Android
+
+The Android importer supports manual capture and one guarded automatic layout:
+English ZZZ at 2340×1080 landscape. Other resolutions stay manual. A manual session
+is always marked **partial** and never claims to represent the full inventory.
+
+Requirements:
+
+1. A Mac with Xcode or the Xcode command-line tools. OCR uses Apple's built-in
+   Vision framework and runs locally.
+2. Android SDK Platform Tools (`adb`). Android Studio installs it at
+   `~/Library/Android/sdk/platform-tools/adb`; putting `adb` on `PATH` also works.
+3. ZZZ in English, landscape orientation, with the ordinary Drive Disc inventory
+   detail panel visible. The current parser supports `en-US` labels only.
+4. USB debugging enabled on the phone and this Mac approved in Android's debugging
+   prompt. No root access is used.
+
+Open **Import from Android**, check the device, record whether the game is filtered,
+and choose automatic traversal for the supported layout or start a manual scan.
+For manual capture, select one disc in ZZZ, wait for its detail panel, then use
+**Capture selected disc**. Each click takes several original-resolution PNG frames,
+requires the detail area to stabilize, retains the accepted source frame, and runs
+local OCR. Compare the extracted set, slot, rank, level, main stat, substats, and
+observed roll counts with the screenshot. Invalid values are rejected rather than
+corrected silently. Where a scan could be an existing physical disc or an equipped
+HoYoLAB observation, choose the identity explicitly. Nothing enters the optimizer
+until **Accept validated discs** is used.
+
+Automatic traversal first returns the scrollbar to the first row, reads the storage
+count, confirms each yellow selection border, advances exactly one seven-disc row at
+a time, checks scrollbar movement, and verifies that one more scroll cannot move past
+the final row. It reports complete coverage only when the captured count, every OCR
+validation, row continuity, and end-of-list gate all pass. Cancellation is checked
+between items. Keep the game foregrounded and do not touch the inventory during a run.
+
+Captured PNGs and staged session files live under `data/android-scans/` with
+owner-only permissions. That directory is ignored by Git and is not included in a
+Google Drive archive. Accepted structured records are stored in the existing
+schema-version-1 archive as an optional `discInventory` extension, so older archives
+remain readable. Multiple physical discs with identical stats retain separate random
+physical IDs. HoYoLAB matches replace the matching equipped observation in the
+candidate pool instead of being counted twice, and every allocation still uses a
+physical key at most once.
+
+Repeat scans merge by default:
+
+- **New** keeps a separate physical disc even when its stats equal another copy.
+- **Update existing** retains that physical ID, covering upgrades or corrected OCR.
+- **Match Agent slot** reconciles a scanned disc with an equipped HoYoLAB observation.
+- Missing items are never removed by a manual or otherwise partial scan. A verified
+  complete automatic scan removes older physical records that were not observed in
+  the accepted result.
+
+A later HoYoLAB refresh preserves a reviewed equipped identity only while that exact
+Agent slot still has the same observable stats. If it changed or moved, the scanned
+record is retained but withheld from optimization and shown as needing an Android
+rescan. This prevents identical-stat copies from being reassigned by arbitrary ID
+order and avoids counting an uncertain physical disc twice.
+
+If capture stops, leave the inventory still, unlock the phone, reconnect USB, approve
+debugging again if prompted, and use **Check device**. Cancellation and connection
+loss preserve the active inventory. A cancelled session's local screenshots remain
+available for review. If OCR is uncertain, exclude that result, select the disc again,
+and recapture it. Changing ZZZ language, orientation, UI scale, HDR/filter settings,
+or layout is outside the currently supported profile.
+
+### OCR and scanner research
+
+Apple documents that Vision text recognition runs on the user's device and returns
+text, bounding boxes, and confidence values; this implementation uses its accurate
+English path. [Apple Vision text recognition](https://developer.apple.com/documentation/vision/recognizing-text-in-images)
+is part of macOS and no OCR model is redistributed here.
+
+[Tesseract](https://github.com/tesseract-ocr/tesseract) and
+[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) were also evaluated; both are
+Apache-2.0 licensed. Tesseract was not installed on the target Mac, and PaddleOCR adds
+a much larger runtime/model dependency. The MIT-licensed
+[ZZZ Scanner Next](https://github.com/ZztIsolation/ZZZ-Scanner.Next) provides useful
+precedent for panel-stability checks, slot/value validation, partial results, and
+duplicate gates, but its released scanner targets Windows x64 and Simplified Chinese.
+No source code or OCR assets from those scanners are copied into this project.
+The scanner's 30-entry English set-name/ID catalog and simple two-piece property
+fallbacks are derived from Enka.Network's versioned
+[ZZZ equipment metadata](https://github.com/EnkaNetwork/API-docs/blob/master/store/zzz/equipments.json).
+Descriptions and icons from the user's own current or historical HoYoLAB imports
+override those fallbacks; unknown four-piece effects remain blank and therefore fail
+closed in optimizer scoring.
 
 ## Recommended stats and disc rolls
 
@@ -367,6 +522,45 @@ context in local snapshots and Drive archives. Agent-page notes use saved contex
 Compare uses current edits. Legacy preferences remain readable without migration.
 
 ## Build and disc ratings
+
+### Upgrade suggestions
+
+In **Optimize**, select up to eight agents and use **Analyze upgrade potential**.
+The shortlist includes unfinished S-rank discs, including unequipped inventory,
+and uses current preferences and optimizer protections. Borrowing from unselected
+agents is opt-in. Each physical disc is shown once with alternative recipients.
+
+The model enumerates every legal remaining upgrade outcome, including the fourth
+substat reveal for three-stat discs, and projects guaranteed main-stat growth.
+It assumes independent, equally likely upgrade targets and equally likely legal
+new substats. These are explicit probability assumptions, not verified game rates.
+Main and substat progression follow the scanner's S-rank validation tables and
+the [Prydwen stat reference](https://www.prydwen.gg/zenless/guides/disk-drives-stats/).
+Missing or inconsistent observations are skipped. Special tuning items are not modeled.
+
+Cards show expected +15 weighted roll quality, its middle 80% interval, best case,
+and the estimated chance of improving a build. Each agent's reference is the best
+current build found by a bounded search (labeled exhaustive or approximate), using
+the permitted inventory. Projected replacements keep the reference's other five
+slots fixed and respect existing set effects, requirements, minima and caps.
+Unsupported or absent reference comparisons show quality potential without a
+numeric improvement chance. This is a shortlist, not a full hypothetical roster
+allocation; combinations of multiple upgraded discs may unlock other builds.
+
+Ranking prioritizes improvement chance, then expected quality. Nonzero chances below
+10% are labeled long shots, using an app heuristic. Suggested checkpoints
+advance to the next multiple of three, or +15 when every modeled finish improves
+the reference. Costs in materials are not modeled. The expected gain counts only
+outcomes that improve the reference, assuming the player keeps the reference otherwise.
+An unlucky early roll never raises the probability of a later good roll.
+
+Analysis runs in a cancellable worker with a 30-second budget; a time-limited result
+is explicitly partial. Editing selections, preferences or inventory invalidates the
+results. Hypothetical stats are never stored in inventory or Drive archives. After
+upgrading in ZZZ, capture the changed disc in **Import from Android**, choose
+**Update existing**, and accept it before analyzing again.
+
+### Current build quality
 
 Agent pages show build readiness separately from the imported HoYoLAB equipment
 grade. Readiness checks six equipped discs, S-rank +15 enhancement, W-engine
