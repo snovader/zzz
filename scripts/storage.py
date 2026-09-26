@@ -25,6 +25,170 @@ class SnapshotError(ValueError):
     pass
 
 
+STAT_TYPES = {11103, 11102, 12103, 12102, 13103, 13102, 12202, 20103,
+              21103, 31402, 31203, 23103, 30502, 23203, 31503, 31603,
+              31703, 31803, 31903, 32303}
+
+
+def _timestamp(value):
+    return isinstance(value, str) and datetime.fromisoformat(value).tzinfo is not None
+
+
+def _inventory_stat(value):
+    if not isinstance(value, dict):
+        raise SnapshotError('The scanned inventory contains an invalid stat.')
+    result = {key: value[key] for key in ('name', 'type', 'value')}
+    if (not isinstance(result['name'], str) or not result['name'] or
+            type(result['type']) is not int or result['type'] not in STAT_TYPES or
+            not isinstance(result['value'], str) or
+            not re.fullmatch(r'\d+(?:\.\d+)?%?', result['value'])):
+        raise SnapshotError('The scanned inventory contains an invalid stat.')
+    if 'rolls' in value:
+        if type(value['rolls']) is not int or not 1 <= value['rolls'] <= 6:
+            raise SnapshotError('The scanned inventory contains an invalid roll count.')
+        result['rolls'] = value['rolls']
+    if 'upgrades' in value:
+        if type(value['upgrades']) is not int or not 0 <= value['upgrades'] <= 5:
+            raise SnapshotError('The scanned inventory contains an invalid upgrade count.')
+        if 'rolls' not in result or result['rolls'] != value['upgrades'] + 1:
+            raise SnapshotError('The scanned inventory contains inconsistent roll counts.')
+        result['upgrades'] = value['upgrades']
+    return result
+
+
+def _inventory_disc(value, minimum_stats=3):
+    if not isinstance(value, dict):
+        raise SnapshotError('The scanned inventory contains an invalid Drive Disc.')
+    try:
+        result = {key: value[key] for key in ('id', 'position', 'level', 'name', 'icon', 'rarity')}
+        effect = value['set_effect']
+        result['main_properties'] = [_inventory_stat(item) for item in value['main_properties']]
+        result['properties'] = [_inventory_stat(item) for item in value['properties']]
+        result['set_effect'] = {key: effect[key] for key in (
+            'id', 'name', 'two_piece_description', 'four_piece_description')}
+    except (KeyError, TypeError):
+        raise SnapshotError('The scanned inventory contains an invalid Drive Disc.') from None
+    if (type(result['id']) is not int or type(result['position']) is not int or
+            result['position'] not in range(1, 7) or type(result['level']) is not int or
+            not 0 <= result['level'] <= 15 or result['rarity'] not in ('B', 'A', 'S') or
+            not isinstance(result['name'], str) or not result['name'] or
+            not isinstance(result['icon'], str) or len(result['main_properties']) != 1 or
+            not minimum_stats <= len(result['properties']) <= 4 or
+            len({item['type'] for item in result['properties']}) != len(result['properties']) or
+            result['main_properties'][0]['type'] in {item['type'] for item in result['properties']} or
+            type(result['set_effect']['id']) is not int or
+            any(not isinstance(result['set_effect'][key], str) for key in (
+                'name', 'two_piece_description', 'four_piece_description'))):
+        raise SnapshotError('The scanned inventory contains an invalid Drive Disc.')
+    return result
+
+
+def _disc_fingerprint(disc):
+    return json.dumps({
+        'set': disc['set_effect']['name'],
+        'slot': disc['position'],
+        'rarity': disc['rarity'],
+        'level': disc['level'],
+        'main': sorted((stat['type'], stat['value']) for stat in disc['main_properties']),
+        'sub': sorted((stat['type'], stat['value']) for stat in disc['properties']),
+    }, sort_keys=True, separators=(',', ':'))
+
+
+def validate_disc_inventory(value, agents):
+    """Validate the optional schema-v1 extension while preserving old archives."""
+    if not isinstance(value, dict) or value.get('version') != 1 or not isinstance(value.get('items'), list):
+        raise SnapshotError('The scanned Drive Disc inventory has an unsupported format.')
+    if len(value['items']) > 5000:
+        raise SnapshotError('The scanned Drive Disc inventory is too large.')
+    result = {'version': 1, 'items': []}
+    agent_ids = {entry['build']['id'] for entry in agents}
+    equipped_discs = {
+        (entry['build']['id'], disc['position']): disc
+        for entry in agents for disc in entry['build']['discs']
+    }
+    physical_ids = set()
+    equipped_slots = set()
+    for item in value['items']:
+        try:
+            physical_id = item['physicalId']
+            first_seen, last_seen = item['firstSeenAt'], item['lastSeenAt']
+            source = item['source']
+        except (KeyError, TypeError):
+            raise SnapshotError('The scanned Drive Disc inventory is invalid.') from None
+        if (not isinstance(physical_id, str) or not re.fullmatch(r'[a-f0-9]{32}', physical_id) or
+                physical_id in physical_ids or not _timestamp(first_seen) or not _timestamp(last_seen)):
+            raise SnapshotError('The scanned Drive Disc inventory has invalid physical identity.')
+        physical_ids.add(physical_id)
+        if (not isinstance(source, dict) or source.get('kind') != 'android-ocr' or
+                not re.fullmatch(r'[a-f0-9]{32}', str(source.get('scanId', ''))) or
+                not re.fullmatch(r'[a-f0-9]{16}', str(source.get('captureId', ''))) or
+                type(source.get('confidence')) not in (int, float) or
+                not 0 <= source['confidence'] <= 1 or type(source.get('observedRolls')) is not bool):
+            raise SnapshotError('The scanned Drive Disc inventory has invalid source metadata.')
+        equipped = item.get('equipped')
+        if equipped is not None:
+            if (not isinstance(equipped, dict) or type(equipped.get('agentId')) is not int or
+                    equipped['agentId'] not in agent_ids or equipped.get('slot') not in range(1, 7) or
+                    equipped.get('match') not in ('exact-stats', 'reviewed')):
+                raise SnapshotError('The scanned Drive Disc inventory has an invalid equipped match.')
+            equipped = {key: equipped[key] for key in ('agentId', 'slot', 'match')}
+            equipped_key = (equipped['agentId'], equipped['slot'])
+            if equipped_key in equipped_slots:
+                raise SnapshotError('The scanned Drive Disc inventory matches one equipped slot more than once.')
+            equipped_slots.add(equipped_key)
+        needs_review = item.get('needsReview')
+        if needs_review is not None:
+            if (equipped is not None or not isinstance(needs_review, dict) or
+                    needs_review.get('reason') != 'equipped-observation-changed' or
+                    type(needs_review.get('previousAgentId')) is not int or
+                    needs_review['previousAgentId'] not in agent_ids or
+                    needs_review.get('previousSlot') not in range(1, 7)):
+                raise SnapshotError('The scanned Drive Disc has invalid reconciliation metadata.')
+            needs_review = {key: needs_review[key] for key in (
+                'reason', 'previousAgentId', 'previousSlot')}
+        validated_disc = _inventory_disc(item['disc'])
+        if equipped is not None:
+            observed = equipped_discs.get((equipped['agentId'], equipped['slot']))
+            if observed is None or _disc_fingerprint(validated_disc) != _disc_fingerprint(observed):
+                raise SnapshotError('The scanned Drive Disc does not match its equipped observation.')
+        validated_item = {
+            'physicalId': physical_id,
+            'firstSeenAt': first_seen,
+            'lastSeenAt': last_seen,
+            'disc': validated_disc,
+            'equipped': equipped,
+            'lockState': item.get('lockState') if type(item.get('lockState')) is bool else None,
+            'source': {key: source[key] for key in (
+                'kind', 'scanId', 'captureId', 'confidence', 'observedRolls')},
+        }
+        if needs_review is not None:
+            validated_item['needsReview'] = needs_review
+        result['items'].append(validated_item)
+    if 'updatedAt' in value:
+        if not _timestamp(value['updatedAt']):
+            raise SnapshotError('The scanned Drive Disc inventory has an invalid timestamp.')
+        result['updatedAt'] = value['updatedAt']
+    if 'lastScan' in value:
+        scan = value['lastScan']
+        required = ('scanId', 'acceptedAt', 'mode', 'requestedScope', 'filters',
+                    'coverage', 'coverageVerified', 'acceptedItems')
+        if not isinstance(scan, dict) or any(key not in scan for key in required):
+            raise SnapshotError('The scanned Drive Disc inventory has invalid scan metadata.')
+        if (not re.fullmatch(r'[a-f0-9]{32}', str(scan['scanId'])) or
+                not _timestamp(scan['acceptedAt']) or
+                scan['mode'] not in ('manual-selection', 'automatic-2340x1080') or
+                scan['requestedScope'] not in ('all', 'filtered') or
+                not isinstance(scan['filters'], str) or len(scan['filters']) > 500 or
+                scan['coverage'] not in ('partial', 'complete') or
+                type(scan['coverageVerified']) is not bool or
+                (scan['coverage'] == 'complete') != scan['coverageVerified'] or
+                (scan['coverageVerified'] and scan['mode'] != 'automatic-2340x1080') or
+                type(scan['acceptedItems']) is not int or scan['acceptedItems'] < 1):
+            raise SnapshotError('The scanned Drive Disc inventory has invalid scan metadata.')
+        result['lastScan'] = {key: scan[key] for key in required}
+    return result
+
+
 def config():
     env = dotenv_values(ROOT / '.env', interpolate=False)
     client = env.get('GOOGLE_CLIENT_ID') or ''
@@ -80,14 +244,44 @@ def validate_snapshot(source, uid):
         account = source['account']
         if str(account['uid']) != str(uid):
             raise SnapshotError('The saved account does not match your ZZZ UID.')
+        inventory = validate_disc_inventory(source['discInventory'], entries) if 'discInventory' in source else None
+        inventory_count = len(inventory['items']) if inventory else 0
+        active_inventory = [
+            item for item in (inventory or {}).get('items', [])
+            if 'needsReview' not in item
+        ]
+        matched = {
+            (item['equipped']['agentId'], item['equipped']['slot'])
+            for item in active_inventory if item['equipped']
+        }
+        available_discs = len(active_inventory) + sum(
+            (entry['build']['id'], disc['position']) not in matched
+            for entry in entries for disc in entry['build']['discs']
+        )
         result = {
             'schemaVersion': 1, 'source': 'hoyolab', 'uid': str(uid),
             'startedAt': source['startedAt'], 'completedAt': source['completedAt'],
             'scope': 'currently-equipped', 'equipmentIdentity': 'snapshot-agent-slot; source IDs are not assumed unique',
             'complete': True, 'failures': [], 'agents': entries, 'roster': roster, 'bangboos': bangboos,
             'account': {k: account[k] for k in ('uid', 'nickname', 'level', 'server')},
-            'summary': {'agents': len(entries), 'discs': len(disc_ids), 'wEngines': sum(e['build']['w_engine'] is not None for e in entries), 'bangboos': len(bangboos), 'repeatedDiscSourceIds': sum(disc_ids.count(i) > 1 for i in set(disc_ids))},
+            'summary': {'agents': len(entries), 'discs': available_discs, 'equippedDiscs': len(disc_ids),
+                        'scannedDiscs': inventory_count,
+                        'wEngines': sum(e['build']['w_engine'] is not None for e in entries),
+                        'bangboos': len(bangboos),
+                        'repeatedDiscSourceIds': sum(disc_ids.count(i) > 1 for i in set(disc_ids))},
         }
+        if inventory:
+            result['discInventory'] = inventory
+        if 'discEdits' in source:
+            try:
+                from scripts.disc_edits import validate_edits, available_count, active_edits
+            except ModuleNotFoundError:
+                from disc_edits import validate_edits, available_count, active_edits
+            result['discEdits'] = validate_edits(source['discEdits'])
+            # Superseded corrections must not reactivate if a later import
+            # happens to reproduce an old fingerprint in the same slot.
+            result['discEdits']['items'] = list(active_edits(result).values())
+            result['summary']['discs'] = available_count(result)
         if 'optimizer' in source:
             result['optimizer'] = validate_settings(source['optimizer'])
         reject_credentials(result)

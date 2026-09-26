@@ -11,6 +11,7 @@ import {
 } from '../src/optimizer.ts';
 import { buildReadiness, ratingWeights } from '../src/ratings.ts';
 import {
+    discWithRecommendations,
     displayRecommendations,
     emptyProfile,
     recommendedProfile,
@@ -116,6 +117,83 @@ test('display keeps usable HoYoLAB stats; missing and empty plans fall back to P
         source: null,
         stats: [],
     });
+});
+
+test('equipped Android discs recover preferred-stat marks from their wearer', () => {
+    const scanned = {
+        ...disc(5, 12102),
+        properties: [
+            { type: 31203, name: 'Anomaly Proficiency', value: '27', rolls: 3 },
+            { type: 21103, name: 'CRIT DMG', value: '9.6%', rolls: 2 },
+        ],
+    };
+    const a = {
+        ...agent(99999),
+        recommendations: {
+            stats: [
+                { type: 12102, name: 'ATK', systemId: 121 },
+                {
+                    type: 31203,
+                    name: 'Anomaly Proficiency',
+                    systemId: 312,
+                },
+            ],
+            rolls: null,
+            upgrades: null,
+        },
+    };
+    const result = discWithRecommendations(a, scanned);
+    assert.equal(result.source, 'HoYoLAB');
+    assert.equal(result.disc.main_properties[0].recommended, true);
+    assert.equal(result.disc.properties[0].recommended, true);
+    assert.equal(result.disc.properties[1].recommended, false);
+    assert.equal(scanned.properties[0].recommended, undefined);
+});
+
+test('imported flags stay authoritative and guide fallbacks use slot-specific mains', () => {
+    const imported = {
+        ...disc(5, 12102),
+        properties: [
+            {
+                type: 31203,
+                name: 'Anomaly Proficiency',
+                value: '27',
+                recommended: false,
+            },
+        ],
+    };
+    const hoyolab = {
+        ...agent(99999),
+        recommendations: {
+            stats: [{ type: 31203, name: 'AP', systemId: 312 }],
+            rolls: 0,
+            upgrades: 0,
+        },
+    };
+    assert.equal(
+        discWithRecommendations(hoyolab, imported).disc.properties[0]
+            .recommended,
+        false,
+    );
+
+    const fallbackAgent = agent(1381);
+    const profile = recommendedProfile(fallbackAgent);
+    const mainType = profile.guidance.mains[5][0];
+    const substatType = +Object.entries(profile.guidance.weights).find(
+        ([, weight]) => weight > 0,
+    )[0];
+    const fallbackDisc = {
+        ...disc(5, mainType),
+        properties: [{ type: substatType, name: 'Preferred', value: '1' }],
+    };
+    const result = discWithRecommendations(
+        fallbackAgent,
+        fallbackDisc,
+        profile,
+    );
+    assert.equal(result.source, 'Prydwen');
+    assert.equal(result.disc.main_properties[0].recommended, true);
+    assert.equal(result.disc.properties[0].recommended, true);
 });
 
 test('defaults need no saved weights and preserve explicit Advanced overrides', () => {

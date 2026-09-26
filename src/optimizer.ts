@@ -1,7 +1,7 @@
 import type { CapContext } from './caps.ts';
 import { capOptions, effectCaps, scoringCap } from './caps.ts';
 import type { DiscEntry } from './data.ts';
-import { clean, equippedDiscs } from './data.ts';
+import { clean, inventoryDiscs } from './data.ts';
 import type { Agent, Disc, Snapshot } from './types.ts';
 
 export const metrics = [
@@ -362,7 +362,8 @@ export function isLocked(
     snapshot: Snapshot,
 ) {
     return (
-        settings.lockedAgents.includes(entry.wearer.id) ||
+        (entry.wearer !== null &&
+            settings.lockedAgents.includes(entry.wearer.id)) ||
         (settings.discSnapshot === epoch(snapshot) &&
             settings.lockedDiscs.includes(entry.key))
     );
@@ -378,20 +379,23 @@ export function canUse(
         key: `${agent.id}:${own.position}`,
         disc: own,
         wearer: agent,
+        source: 'hoyolab-equipped' as const,
     };
     if (
         settings.lockedAgents.includes(agent.id) ||
         (ownEntry && isLocked(ownEntry, settings, snapshot))
     )
         return entry.key === ownEntry?.key;
-    return entry.wearer.id === agent.id || !isLocked(entry, settings, snapshot);
+    return (
+        entry.wearer?.id === agent.id || !isLocked(entry, settings, snapshot)
+    );
 }
 export function loadout(
     _agent: Agent,
     keys: string[],
     snapshot: Snapshot,
 ): Disc[] {
-    const pool = new Map(equippedDiscs(snapshot.agents).map((e) => [e.key, e]));
+    const pool = new Map(inventoryDiscs(snapshot).map((e) => [e.key, e]));
     const discs: Disc[] = [];
     const seen = new Set<string>();
     keys.forEach((key, index) => {
@@ -404,11 +408,17 @@ export function loadout(
     });
     return discs;
 }
-export const equippedKeys = (agent: Agent) =>
+export const equippedKeys = (agent: Agent, snapshot?: Snapshot) =>
     Array.from({ length: 6 }, (_, i) =>
-        agent.discs.some((d) => d.position === i + 1)
-            ? `${agent.id}:${i + 1}`
-            : '',
+        snapshot
+            ? (inventoryDiscs(snapshot).find(
+                  (entry) =>
+                      entry.wearer?.id === agent.id &&
+                      entry.disc.position === i + 1,
+              )?.key ?? '')
+            : agent.discs.some((d) => d.position === i + 1)
+              ? `${agent.id}:${i + 1}`
+              : '',
     );
 export function candidates(
     snapshot: Snapshot,
@@ -418,7 +428,7 @@ export function candidates(
     profile: Profile,
     settings: OptimizerSettings,
 ) {
-    return equippedDiscs(snapshot.agents)
+    return inventoryDiscs(snapshot)
         .filter(
             (e) =>
                 e.disc.position === slot &&

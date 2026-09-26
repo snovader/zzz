@@ -35,6 +35,57 @@ class LocalApiTests(unittest.TestCase):
         for path in ('/.env', '/data/latest.json', '/scripts/server.py'):
             self.assertEqual(self.request('GET', path)[0], 404)
 
+    def test_disc_editor_is_fixed_authenticated_and_import_guarded(self):
+        status, catalog = self.request('GET', '/api/discs/editor')
+        self.assertEqual(status, 200)
+        self.assertIn('slotMains', catalog)
+        self.assertEqual(self.request('POST', '/api/discs/edit')[0], 403)
+        self.assertEqual(self.request('GET', '/api/discs/edit')[0], 404)
+        headers = {'Origin': 'http://127.0.0.1:5173', 'X-Import-Token': server.TOKEN}
+        with patch.dict(server.STATE, running=True), patch.object(server.disc_edits, 'mutate') as mutate:
+            self.assertEqual(self.request('POST', '/api/discs/edit', headers, '{}')[0], 409)
+            mutate.assert_not_called()
+        with patch.object(server.disc_edits, 'mutate', return_value={'saved': True}) as mutate:
+            self.assertEqual(self.request('POST', '/api/discs/edit', headers, '{"action":"delete"}'), (200, {'saved': True}))
+            mutate.assert_called_once_with({'action': 'delete'})
+        with patch.object(server.disc_edits, 'mutate', side_effect=ValueError('private-test-value')):
+            status, body = self.request('POST', '/api/discs/edit', headers, '{}')
+            self.assertEqual(status, 422)
+            self.assertNotIn('private-test-value', json.dumps(body))
+
+    def test_disc_editor_http_round_trip_on_isolated_inventory(self):
+        import test_storage
+        source = test_storage.fixture()
+        item = test_storage.StorageTests.inventory_item('a' * 32)
+        source['discInventory'] = {'version': 1, 'items': [item]}
+        headers = {'Origin': 'http://127.0.0.1:5173', 'X-Import-Token': server.TOKEN}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'data').mkdir()
+            (root / '.env').write_text('ZZZ_UID=123\n')
+            (root / 'data/latest.json').write_text(json.dumps(source))
+            with patch.object(server, 'ROOT', root), patch.object(server.storage, 'ROOT', root):
+                disc = item['disc']
+                changes = dict(level=15, main=dict(type=12102, value='30'), substats=[
+                    dict(type=20103, value='7.2'), dict(type=21103, value='9.6'),
+                    dict(type=12103, value='38'), dict(type=23203, value='18')])
+                def mutate(action, expected):
+                    status, exported = self.request('GET', '/api/storage/export')
+                    self.assertEqual(status, 200)
+                    return self.request('POST', '/api/discs/edit', headers, json.dumps(dict(
+                        action=action, key='physical:' + 'a' * 32,
+                        expectedHash=exported['hash'], expectedDisc=expected, changes=changes)))
+                self.assertEqual(mutate('edit', disc), (200, {'saved': True}))
+                status, public = self.request('GET', '/api/builds')
+                self.assertEqual(status, 200)
+                replacement = public['discEdits']['items'][0]['replacement']
+                self.assertEqual(replacement['properties'][0]['value'], '7.2%')
+                self.assertEqual(public['discInventory']['items'][0]['disc'], disc)
+                self.assertEqual(mutate('delete', replacement), (200, {'saved': True}))
+                self.assertEqual(self.request('GET', '/api/builds')[1]['summary']['discs'], 0)
+                self.assertEqual(mutate('reset', None), (200, {'saved': True}))
+                self.assertEqual(self.request('GET', '/api/builds')[1]['summary']['discs'], 1)
+
     def test_cross_origin_and_rebound_hosts_are_rejected(self):
         self.assertEqual(self.request('GET', '/api/builds', {'Origin':'https://unrelated.example'})[0],403)
         self.assertEqual(self.request('GET', '/api/import', {'Host':'unrelated.example'})[0],403)
@@ -82,3 +133,37 @@ class LocalApiTests(unittest.TestCase):
             status,body=self.request('GET','/api/storage/export')
         self.assertEqual(status,422)
         self.assertNotIn('private-test-value',json.dumps(body))
+
+    def test_android_api_exposes_only_fixed_scan_operations(self):
+        status = {'adb': {'installed': True}, 'devices': [], 'ocr': {'ready': True}}
+        with patch.object(server.android_scan, 'scanner_status', return_value=status):
+            self.assertEqual(self.request('GET', '/api/android/status'), (200, status))
+        headers = {
+            'Origin': 'http://127.0.0.1:5173',
+            'X-Import-Token': server.TOKEN,
+            'Content-Type': 'application/json',
+        }
+        self.assertEqual(
+            self.request('POST', '/api/android/shell', headers, json.dumps({'command': 'anything'}))[0],
+            404,
+        )
+        with tempfile.TemporaryDirectory() as directory, patch.object(server, 'ROOT', Path(directory)):
+            data = Path(directory) / 'data'
+            data.mkdir()
+            (data / 'latest.json').write_text(json.dumps({'uid': '1'}))
+            session = {
+                'id': 'a' * 32,
+                'items': [],
+                'scope': {'mode': 'manual-selection'},
+            }
+            with patch.object(server.android_scan, 'create_session', return_value=session) as create:
+                response = self.request(
+                    'POST',
+                    '/api/android/sessions',
+                    headers,
+                    json.dumps({'serial': 'device', 'scope': 'all', 'filters': 'S rank'}),
+                )
+            self.assertEqual(response, (201, session))
+            create.assert_called_once_with(
+                'device', 'all', 'S rank', {'uid': '1'}, 'manual-selection',
+            )

@@ -3,7 +3,9 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     try {
         r = await fetch(path, {
             ...options,
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(
+                path.startsWith('/api/android/') ? 120000 : 30000,
+            ),
         });
     } catch {
         throw new Error(

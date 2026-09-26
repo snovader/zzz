@@ -87,7 +87,7 @@ export function searchRoster(
             a.discs.length === 6
         ) {
             baseline[id] = {
-                keys: equippedKeys(a),
+                keys: equippedKeys(a, snapshot),
                 score: score.score,
                 changes: 0,
             };
@@ -130,7 +130,9 @@ export function searchRoster(
             snapshot.agents.map((a) => [
                 a.id,
                 plan[a.id]?.keys ??
-                    equippedKeys(a).map((k) => (used.has(k) ? '' : k)),
+                    equippedKeys(a, snapshot).map((k) =>
+                        used.has(k) ? '' : k,
+                    ),
             ]),
         );
         return {

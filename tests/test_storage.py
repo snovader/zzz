@@ -89,3 +89,107 @@ class StorageTests(unittest.TestCase):
             with self.assertRaises(storage.SnapshotError):
                 storage.restore_snapshot(json.dumps(source),storage.export_snapshot()['hash'])
             self.assertEqual(self.latest.read_bytes(),before)
+
+    def test_legacy_and_scanned_inventory_archives_round_trip(self):
+        legacy = storage.validate_snapshot(fixture(), '123')
+        self.assertNotIn('discInventory', legacy)
+        source = fixture()
+        source['discInventory'] = {
+            'version': 1,
+            'updatedAt': '2026-01-02T00:00:00+00:00',
+            'lastScan': {
+                'scanId': 'a' * 32,
+                'acceptedAt': '2026-01-02T00:00:00+00:00',
+                'mode': 'manual-selection',
+                'requestedScope': 'all',
+                'filters': 'None recorded',
+                'coverage': 'partial',
+                'coverageVerified': False,
+                'acceptedItems': 2,
+            },
+            'items': [self.inventory_item('b' * 32), self.inventory_item('c' * 32)],
+        }
+        validated = storage.validate_snapshot(source, '123')
+        self.assertEqual(len(validated['discInventory']['items']), 2)
+        self.assertEqual(validated['summary']['discs'], 2)
+        self.latest.write_text(json.dumps(source))
+        exported = storage.export_snapshot()
+        self.assertEqual(
+            len(json.loads(exported['payload'])['discInventory']['items']),
+            2,
+        )
+
+    def test_duplicate_physical_or_equipped_identity_is_rejected(self):
+        source = fixture()
+        first = self.inventory_item('b' * 32)
+        source['discInventory'] = {'version': 1, 'items': [first, copy.deepcopy(first)]}
+        with self.assertRaisesRegex(storage.SnapshotError, 'physical identity'):
+            storage.validate_snapshot(source, '123')
+        first = self.inventory_item('b' * 32, equipped=True)
+        second = self.inventory_item('c' * 32, equipped=True)
+        with self.assertRaisesRegex(storage.SnapshotError, 'equipped slot'):
+            storage.validate_disc_inventory(
+                {'version': 1, 'items': [first, second]},
+                [{'build': {'id': 1011, 'discs': [first['disc']]}}],
+            )
+
+    def test_unresolved_refresh_identity_is_preserved_but_not_allocatable(self):
+        source = fixture()
+        item = self.inventory_item('b' * 32)
+        item['needsReview'] = {
+            'reason': 'equipped-observation-changed',
+            'previousAgentId': 1011,
+            'previousSlot': 5,
+        }
+        source['discInventory'] = {'version': 1, 'items': [item]}
+        validated = storage.validate_snapshot(source, '123')
+        self.assertEqual(validated['summary']['scannedDiscs'], 1)
+        self.assertEqual(validated['summary']['discs'], 0)
+        self.assertEqual(
+            validated['discInventory']['items'][0]['needsReview']['previousSlot'],
+            5,
+        )
+
+    @staticmethod
+    def inventory_item(physical_id, equipped=False):
+        return {
+            'physicalId': physical_id,
+            'firstSeenAt': '2026-01-02T00:00:00+00:00',
+            'lastSeenAt': '2026-01-02T00:00:00+00:00',
+            'disc': {
+                'id': -1,
+                'position': 5,
+                'level': 15,
+                'name': 'Test Set [5]',
+                'icon': '',
+                'rarity': 'S',
+                'main_properties': [
+                    {'name': 'ATK', 'type': 12102, 'value': '30%'},
+                ],
+                'properties': [
+                    {'name': 'CRIT Rate', 'type': 20103, 'value': '4.8%', 'rolls': 2},
+                    {'name': 'CRIT DMG', 'type': 21103, 'value': '9.6%', 'rolls': 2},
+                    {'name': 'ATK', 'type': 12103, 'value': '57', 'rolls': 3},
+                    {'name': 'PEN', 'type': 23203, 'value': '18', 'rolls': 2},
+                ],
+                'set_effect': {
+                    'id': 10,
+                    'name': 'Test Set',
+                    'two_piece_description': 'ATK +10%',
+                    'four_piece_description': 'Held constant',
+                },
+            },
+            'equipped': {
+                'agentId': 1011,
+                'slot': 5,
+                'match': 'exact-stats',
+            } if equipped else None,
+            'lockState': None,
+            'source': {
+                'kind': 'android-ocr',
+                'scanId': 'd' * 32,
+                'captureId': 'e' * 16,
+                'confidence': 0.95,
+                'observedRolls': True,
+            },
+        }

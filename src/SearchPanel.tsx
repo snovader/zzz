@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { equippedDiscs, statName } from './data.ts';
+import { inventoryDiscs, statName } from './data.ts';
 import type { OptimizerSettings } from './optimizer.ts';
 import {
     appliedEffectCaps,
@@ -172,12 +172,12 @@ export function SearchPanel({
         [next[index], next[index + delta]] = [next[index + delta], next[index]];
         setOrder(next);
     }
-    const pool = equippedDiscs(snapshot.agents);
+    const pool = inventoryDiscs(snapshot);
     const affected = result?.complete
         ? snapshot.agents.filter(
               (a) =>
                   JSON.stringify(result.assignments[a.id]) !==
-                  JSON.stringify(equippedKeys(a)),
+                  JSON.stringify(equippedKeys(a, snapshot)),
           )
         : [];
     function download() {
@@ -215,7 +215,7 @@ export function SearchPanel({
             ),
             discs: pool.map((e) => ({
                 key: e.key,
-                originalWearer: e.wearer.id,
+                originalWearer: e.wearer?.id ?? null,
                 disc: e.disc,
             })),
             note: 'Equipment-stat proposal only. Conditional combat effects are held constant. No in-game changes have been made.',
@@ -926,7 +926,9 @@ export function SearchPanel({
                                                                         ', ',
                                                                     )}{' '}
                                                                 · from{' '}
-                                                                {e.wearer.name}
+                                                                {e.wearer
+                                                                    ?.name ??
+                                                                    'unequipped inventory'}
                                                             </span>
                                                         </p>
                                                     );
@@ -1032,7 +1034,7 @@ export function SearchPanel({
                             </p>
                             {affected.length ? (
                                 affected.map((a) => {
-                                    const before = equippedKeys(a),
+                                    const before = equippedKeys(a, snapshot),
                                         after = result.assignments[a.id];
                                     return (
                                         <div class='allocation-impact'>
@@ -1058,7 +1060,7 @@ export function SearchPanel({
                                                             : 'empty'}{' '}
                                                         →{' '}
                                                         {key
-                                                            ? `${pool.find((e) => e.key === key)?.disc.set_effect.name} (from ${pool.find((e) => e.key === key)?.wearer.name})`
+                                                            ? `${pool.find((e) => e.key === key)?.disc.set_effect.name} (from ${pool.find((e) => e.key === key)?.wearer?.name ?? 'unequipped inventory'})`
                                                             : 'empty'}
                                                     </p>
                                                 ) : null,

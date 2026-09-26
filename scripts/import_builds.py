@@ -30,6 +30,59 @@ def write_snapshot(path: Path, payload: str) -> None:
         Path(temporary).unlink(missing_ok=True)
 
 
+def refresh_disc_inventory(inventory: dict, agents: list[dict]) -> dict:
+    """Carry reviewed identities across an import without guessing between copies."""
+    try:
+        from scripts.android_scan import disc_fingerprint
+    except ModuleNotFoundError:
+        from android_scan import disc_fingerprint
+    observed = {
+        (entry['build']['id'], disc['position']): disc
+        for entry in agents for disc in entry['build']['discs']
+    }
+    for item in inventory['items']:
+        prior = item.get('equipped')
+        if prior is None:
+            continue
+        current = observed.get((prior['agentId'], prior['slot']))
+        if current is not None and disc_fingerprint(current) == disc_fingerprint(item['disc']):
+            item['equipped'] = {**prior, 'match': 'exact-stats'}
+            item.pop('needsReview', None)
+            continue
+        item['equipped'] = None
+        item['needsReview'] = {
+            'reason': 'equipped-observation-changed',
+            'previousAgentId': prior['agentId'],
+            'previousSlot': prior['slot'],
+        }
+    return inventory
+
+
+def preserve_local_data(snapshot: dict, previous: dict, uid: int) -> None:
+    try:
+        from scripts.storage import validate_snapshot
+    except ModuleNotFoundError:
+        from storage import validate_snapshot
+    previous = validate_snapshot(previous, uid)
+    if 'optimizer' in previous:
+        snapshot['optimizer'] = previous['optimizer']
+    if 'discEdits' in previous:
+        snapshot['discEdits'] = previous['discEdits']
+    if 'discInventory' not in previous:
+        if 'discEdits' in snapshot:
+            snapshot['summary'] = validate_snapshot(snapshot, uid)['summary']
+        return
+    inventory = refresh_disc_inventory(previous['discInventory'], snapshot['agents'])
+    snapshot['discInventory'] = inventory
+    active = [item for item in inventory['items'] if 'needsReview' not in item]
+    matched = sum(item['equipped'] is not None for item in active)
+    snapshot['summary']['equippedDiscs'] = snapshot['summary']['discs']
+    snapshot['summary']['scannedDiscs'] = len(inventory['items'])
+    snapshot['summary']['discs'] += len(active) - matched
+    if 'discEdits' in snapshot:
+        snapshot['summary'] = validate_snapshot(snapshot, uid)['summary']
+
+
 async def import_builds() -> int:
     config = dotenv_values(ROOT / ".env", interpolate=False)
     cookie_header = config.get("HOYOLAB_COOKIES", "")
@@ -110,12 +163,8 @@ async def import_builds() -> int:
     latest_path = ROOT / 'data/latest.json'
     if snapshot['complete'] and latest_path.exists():
         previous = json.loads(latest_path.read_text())
-        if str(previous.get('uid')) == str(uid) and 'optimizer' in previous:
-            try:
-                from scripts.optimizer_settings import validate_settings
-            except ModuleNotFoundError:
-                from optimizer_settings import validate_settings
-            snapshot['optimizer'] = validate_settings(previous['optimizer'])
+        if str(previous.get('uid')) == str(uid):
+            preserve_local_data(snapshot, previous, uid)
     payload = json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n"
     cookies = SimpleCookie()
     cookies.load(cookie_header)

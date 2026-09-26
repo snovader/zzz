@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { equippedDiscs } from '../src/data.ts';
+import { equippedDiscs, inventoryDiscs } from '../src/data.ts';
 import {
     defaultProfile,
     emptySettings,
@@ -111,6 +111,94 @@ test('unselected donors are opt-in and lose only their reassigned slots', () => 
     const shared = allocate({ ...request, allowDonors: true });
     assert.equal(shared.complete, true);
     assert.deepEqual(shared.assignments[2], Array(6).fill(''));
+});
+
+test('accepted unequipped physical discs are available without donor opt-in and stay unique', () => {
+    const { snapshot, settings } = fixture();
+    snapshot.discInventory = {
+        items: snapshot.agents[1].discs.map((disc, index) => ({
+            physicalId: String(index).padStart(32, 'a'),
+            disc: structuredClone(disc),
+            equipped: null,
+        })),
+    };
+    const result = allocate({
+        snapshot,
+        settings,
+        order: [1],
+        allowDonors: false,
+        mode: 'single',
+    });
+    assert.equal(result.complete, true);
+    assert.equal(
+        result.assignments[1].every((key) => key.startsWith('physical:')),
+        true,
+    );
+    const assigned = Object.values(result.assignments).flat().filter(Boolean);
+    assert.equal(assigned.length, new Set(assigned).size);
+});
+
+test('every allocation mode uses corrected stats and excludes deleted physical and equipped entries', () => {
+    for (const mode of [
+        'single',
+        'priority',
+        'balanced',
+        'weighted',
+        'specialty',
+    ]) {
+        for (const roster of [undefined, { budgetMs: 100 }]) {
+            if (roster && ['single', 'priority'].includes(mode)) continue;
+            const { snapshot, settings } = fixture();
+            const original = structuredClone(snapshot.agents[0].discs[0]);
+            snapshot.discInventory = {
+                items: [
+                    { physicalId: 'extra', disc: original, equipped: null },
+                ],
+            };
+            const better = {
+                ...original,
+                properties: [{ type: 12103, name: 'ATK', value: '300' }],
+            };
+            snapshot.discEdits = {
+                items: [
+                    { key: 'physical:extra', original, replacement: better },
+                    {
+                        key: '2:1',
+                        original: snapshot.agents[1].discs[0],
+                        replacement: null,
+                    },
+                ],
+            };
+            const request = {
+                snapshot,
+                settings,
+                order: [1],
+                allowDonors: false,
+                mode,
+                roster,
+            };
+            const edited = allocate(request);
+            assert.equal(edited.complete, true, `${mode}: ${edited.errors}`);
+            assert.equal(edited.assignments[1][0], 'physical:extra');
+            assert.equal(
+                inventoryDiscs(snapshot).find(
+                    (entry) => entry.key === 'physical:extra',
+                ).disc.properties[0].value,
+                '300',
+            );
+            snapshot.discEdits.items[0].replacement = null;
+            const deleted = allocate(request);
+            assert.equal(deleted.complete, true);
+            assert.equal(deleted.assignments[1][0], '1:1');
+            assert.ok(
+                !Object.values(deleted.assignments).flat().includes('2:1'),
+            );
+            assert.ok(
+                edited.results[0].builds[0].score >
+                    deleted.results[0].builds[0].score,
+            );
+        }
+    }
 });
 
 test('whole-Agent and current-snapshot individual locks constrain every search slot', () => {

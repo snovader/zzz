@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CapControls } from './CapControls.tsx';
-import { clean, equippedDiscs, statName } from './data.ts';
+import { clean, inventoryDiscs, statName } from './data.ts';
 import type { LocalExport } from './drive.ts';
 import { api } from './local-api.ts';
 import type { OptimizerSettings, Profile } from './optimizer.ts';
@@ -22,7 +22,7 @@ import { RatingControls } from './RatingPanel.tsx';
 import { RosterOptimize } from './RosterOptimize.tsx';
 import { recommendedProfile } from './recommendations.ts';
 import { SearchPanel } from './SearchPanel.tsx';
-import type { ImportState, Snapshot } from './types.ts';
+import type { Agent, ImportState, Snapshot } from './types.ts';
 
 const format = (value: number | null, percent = false) =>
     value === null
@@ -51,7 +51,9 @@ export function Optimizer({
     const [settings, setSettings] = useState<OptimizerSettings>(
         snapshot.optimizer ?? emptySettings(),
     );
-    const [keys, setKeys] = useState(agent ? equippedKeys(agent) : []);
+    const [keys, setKeys] = useState(
+        agent ? equippedKeys(agent, snapshot) : [],
+    );
     const [slot, setSlot] = useState(4);
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -94,7 +96,7 @@ export function Optimizer({
                 )}
             </div>
         );
-    const entries = equippedDiscs(snapshot.agents);
+    const entries = inventoryDiscs(snapshot);
     const profile = recommendedProfile(agent, settings.profiles[agent.id]);
     const discs = loadout(agent, keys, snapshot);
     const current = evaluate(agent, agent.discs, profile);
@@ -110,14 +112,14 @@ export function Optimizer({
             keys
                 .filter(Boolean)
                 .map((k) => entries.find((e) => e.key === k)!.wearer)
-                .filter((a) => a.id !== agent.id),
+                .filter((a): a is Agent => a !== null && a.id !== agent.id),
         ),
     ];
     const stale =
         settings.lockedDiscs.length > 0 &&
         settings.discSnapshot !== epoch(snapshot);
     const changed =
-        JSON.stringify(keys) !== JSON.stringify(equippedKeys(agent));
+        JSON.stringify(keys) !== JSON.stringify(equippedKeys(agent, snapshot));
     function update(next: OptimizerSettings) {
         setSettings(next);
         setDirty(true);
@@ -138,7 +140,7 @@ export function Optimizer({
                 : [...settings.lockedAgents, id],
         };
         update(next);
-        setKeys(equippedKeys(agent));
+        setKeys(equippedKeys(agent, snapshot));
     }
     function lockDisc(key: string) {
         const existing = stale ? [] : settings.lockedDiscs;
@@ -149,7 +151,7 @@ export function Optimizer({
                 ? existing.filter((k) => k !== key)
                 : [...existing, key],
         });
-        setKeys(equippedKeys(agent));
+        setKeys(equippedKeys(agent, snapshot));
     }
     async function save() {
         if (!baseHash || saving) return;
@@ -253,6 +255,7 @@ export function Optimizer({
                                         snapshot.agents.find(
                                             (a) => a.id === id,
                                         )!,
+                                        snapshot,
                                     ),
                             );
                             setAdvanced(true);
@@ -275,6 +278,7 @@ export function Optimizer({
                                     snapshot.agents.find(
                                         (a) => a.id === ids[0],
                                     )!,
+                                    snapshot,
                                 ),
                             );
                         }
@@ -288,6 +292,7 @@ export function Optimizer({
                                         snapshot.agents.find(
                                             (a) => a.id === id,
                                         )!,
+                                        snapshot,
                                     ),
                             );
                         }
@@ -308,7 +313,7 @@ export function Optimizer({
                                         a.id === Number(e.currentTarget.value),
                                 )!;
                                 setAgentId(next.id);
-                                setKeys(equippedKeys(next));
+                                setKeys(equippedKeys(next, snapshot));
                             }}
                         >
                             {snapshot.agents.map((a) => (
@@ -330,7 +335,7 @@ export function Optimizer({
                         type='button'
                         class='secondary'
                         disabled={!changed}
-                        onClick={() => setKeys(equippedKeys(agent))}
+                        onClick={() => setKeys(equippedKeys(agent, snapshot))}
                     >
                         Reset comparison
                     </button>
@@ -424,7 +429,9 @@ export function Optimizer({
                                                                     `${statName(s)} ${s.value}`,
                                                             )
                                                             .join(', ')}{' '}
-                                                        · {e.wearer.name}
+                                                        ·{' '}
+                                                        {e.wearer?.name ??
+                                                            'unequipped inventory'}
                                                     </option>
                                                 ))}
                                         </select>
@@ -651,7 +658,9 @@ export function Optimizer({
                                     <span>
                                         <b>{entry.disc.set_effect.name}</b>
                                         <small>
-                                            {entry.wearer.name} · Slot {slot} ·{' '}
+                                            {entry.wearer?.name ??
+                                                'Unequipped inventory'}{' '}
+                                            · Slot {slot} ·{' '}
                                             {entry.disc.main_properties
                                                 .map(
                                                     (s) =>

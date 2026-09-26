@@ -1757,6 +1757,13 @@ svg {
     width: 44px;
     height: 50px;
 }
+.disc-image-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--muted);
+}
 .disc-head > div {
     min-width: 0;
 }
@@ -2363,6 +2370,44 @@ footer b {
     align-items: end;
     padding: 25px 0 8px;
 }
+.inventory-recommendation-filter {
+    display: block;
+    padding-top: 24px;
+}
+.inventory-recommendation-filter select {
+    max-width: 420px;
+}
+.inventory-recommendation-filter p {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.disc-agent-matches {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    margin-top: 12px;
+    font-size: 13px;
+}
+.disc-agent-matches summary {
+    cursor: pointer;
+    color: var(--lime);
+}
+.disc-agent-matches ul {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+.disc-agent-matches li {
+    display: grid;
+    justify-items: start;
+    gap: 5px;
+    padding: 10px 0;
+}
+.disc-agent-matches li span {
+    color: var(--muted);
+}
 .inventory-toolbar .search {
     height: 41px;
 }
@@ -2453,9 +2498,23 @@ footer {
 .mobile-import-time {
     display: none;
 }
-.drive-storage {
+.drive-storage,
+.android-import {
     border-bottom: 1px solid var(--line);
     background: #191d16;
+}
+.android-mark {
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    min-height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--lime);
+    border-radius: 5px;
+    color: var(--lime);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
 }
 .drive-toggle {
     padding: 13px 34px;
@@ -2639,6 +2698,94 @@ footer {
     margin-top: 22px;
     max-width: 760px;
 }
+.android-setup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 20px 23px;
+    border: 1px solid #455436;
+    border-radius: 8px;
+    background: #20271a;
+}
+.android-setup label {
+    display: grid;
+    gap: 8px;
+    color: #dce6ca;
+    font-size: 0.875rem;
+}
+.android-setup label:nth-of-type(3),
+.android-setup .muted,
+.android-setup .primary {
+    grid-column: 1 / -1;
+}
+.android-setup .primary {
+    justify-self: start;
+}
+.android-progress {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding: 14px 16px;
+    border: 1px solid #455436;
+    border-radius: 6px;
+    color: #dce6ca;
+}
+.android-progress span,
+.android-warning {
+    color: var(--muted);
+}
+.android-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin: 18px 0;
+}
+.android-results {
+    display: grid;
+    gap: 14px;
+    margin-top: 20px;
+}
+.android-result {
+    display: grid;
+    grid-template-columns: minmax(220px, 38%) minmax(0, 1fr);
+    gap: 18px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #20241d;
+}
+.android-result img {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    background: #11140e;
+}
+.android-result h3 {
+    margin-bottom: 9px;
+}
+.android-result p {
+    line-height: 1.55;
+    margin: 7px 0;
+}
+.android-review {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: center;
+    padding-top: 12px;
+}
+.android-review b {
+    flex-basis: 100%;
+}
+.android-review button {
+    padding: 8px 10px;
+    border: 1px solid #626f4c;
+    border-radius: 4px;
+    background: #303a25;
+    font-size: 0.8125rem;
+}
 @media (max-width: 620px) {
     .drive-toggle {
         padding: 13px 16px;
@@ -2664,6 +2811,10 @@ footer {
     }
     .drive-heading {
         flex-wrap: wrap;
+    }
+    .android-setup,
+    .android-result {
+        grid-template-columns: 1fr;
     }
 }
 @media (max-width: 850px) {
@@ -2933,4 +3084,155 @@ footer {
 }
 .cap-controls > label {
     margin: 12px 0;
+}
+.upgrade-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+}
+.upgrade-actions label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.upgrade-method {
+    margin: 12px 0;
+}
+.upgrade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 16px;
+    margin: 16px 0;
+}
+.upgrade-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    min-width: 0;
+}
+.upgrade-panel p {
+    line-height: 1.5;
+    margin: 10px 0;
+}
+.upgrade-action {
+    color: var(--lime);
+    font-weight: 600;
+}
+.upgrade-stats {
+    list-style: none;
+    padding: 0;
+}
+.upgrade-stats li,
+.upgrade-metrics > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 6px 0;
+}
+.upgrade-metrics {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+.upgrade-metrics dd {
+    margin: 0;
+    white-space: nowrap;
+}
+.disc-card-actions,
+.disc-editor-actions,
+.deleted-disc {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.disc-card-actions {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.disc-card-actions .muted,
+.deleted-disc span {
+    margin-right: auto;
+}
+.disc-editor {
+    width: min(620px, calc(100vw - 32px));
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    color: #edf0e8;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+}
+.disc-editor::backdrop {
+    background: #000a;
+}
+.disc-editor fieldset {
+    border: 0;
+    padding: 0;
+    margin: 20px 0;
+    min-width: 0;
+}
+.disc-editor label {
+    display: grid;
+    gap: 6px;
+}
+.disc-editor p {
+    line-height: 1.5;
+    margin: 8px 0;
+}
+.disc-editor input,
+.disc-editor select {
+    min-width: 0;
+    width: 100%;
+}
+.disc-editor input {
+    background: #151813;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px;
+}
+.disc-editor h3 {
+    margin: 14px 0 8px;
+}
+.disc-editor .error {
+    color: #ef9c98;
+}
+.disc-stat-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.disc-editor .muted {
+    font-size: 12px;
+}
+.danger-button {
+    color: #ef9c98;
+}
+.deleted-discs {
+    margin-top: 24px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.deleted-disc {
+    padding: 10px 0;
+}
+@media (max-width: 480px) {
+    .disc-editor {
+        padding: 18px;
+    }
+    .disc-stat-input {
+        grid-template-columns: minmax(0, 1fr) 80px;
+    }
+    .disc-stat-input button {
+        grid-column: 1 / -1;
+        justify-self: end;
+        font-size: 12px;
+    }
 }

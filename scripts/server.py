@@ -10,11 +10,15 @@ import sys
 import threading
 from threading import Thread
 try:
-    from scripts import storage
+    from scripts import android_scan, disc_edits, storage
     from scripts.display import public_agent
+    from scripts.import_builds import write_snapshot
 except ModuleNotFoundError:
+    import android_scan
+    import disc_edits
     import storage
     from display import public_agent
+    from import_builds import write_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = secrets.token_urlsafe(32)
@@ -24,7 +28,9 @@ ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
 HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1:5173", "localhost:5173"}
 
 
-def public_snapshot(path=ROOT / "data/latest.json"):
+def public_snapshot(path=None):
+    if path is None:
+        path = ROOT / 'data/latest.json'
     source = json.loads(path.read_text())
     # Explicit boundary: never send raw upstream responses or local config.
     return {
@@ -35,6 +41,8 @@ def public_snapshot(path=ROOT / "data/latest.json"):
         "complete": source["complete"],
         "summary": source["summary"],
         "agents": [public_agent(entry) for entry in source["agents"]],
+        **({"discInventory": source["discInventory"]} if "discInventory" in source else {}),
+        **({"discEdits": source["discEdits"]} if "discEdits" in source else {}),
         **({"optimizer": storage.validate_settings(source["optimizer"])} if "optimizer" in source else {}),
     }
 
@@ -79,6 +87,30 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def reply_png(self, path):
+        payload = path.read_bytes()
+        self.send_response(200)
+        self.send_header('Content-Type', 'image/png')
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def body(self, maximum=100_000):
+        length = int(self.headers.get('Content-Length', '0'))
+        if length <= 0 or length > maximum:
+            raise ValueError('invalid body size')
+        self.connection.settimeout(20)
+        return json.loads(self.rfile.read(length))
+
+    def authorized(self):
+        if (self.headers.get('Origin') not in ORIGINS or
+                not secrets.compare_digest(self.headers.get('X-Import-Token', ''), TOKEN)):
+            self.reply(403, {'error': 'Reload this page before changing local data.'})
+            return False
+        return True
+
     def allowed(self):
         if self.headers.get("Host") not in HOSTS:
             self.reply(403, {"error": "Unrecognized local host."})
@@ -111,26 +143,91 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/import":
             with LOCK:
                 self.reply(200, {**STATE, "token": TOKEN})
+        elif self.path == '/api/discs/editor':
+            self.reply(200, disc_edits.editor_catalog())
+        elif self.path == '/api/android/status':
+            self.reply(200, android_scan.scanner_status())
+        elif re.fullmatch(r'/api/android/sessions/[a-f0-9]{32}', self.path):
+            try:
+                session_id = self.path.rsplit('/', 1)[-1]
+                self.reply(200, android_scan.public_session(android_scan._load_session(session_id)))
+            except android_scan.AndroidScanError as error:
+                self.reply(404, {'error': str(error)})
+        elif match := re.fullmatch(
+                r'/api/android/scans/([a-f0-9]{32})/captures/([a-f0-9]{16})\.png', self.path):
+            try:
+                self.reply_png(android_scan.screenshot_path(match[1], match[2]))
+            except android_scan.AndroidScanError as error:
+                self.reply(404, {'error': str(error)})
         else:
             self.reply(404, {"error": "Not found."})
 
     def do_POST(self):
         if not self.allowed():
             return
-        if self.path not in ("/api/import", "/api/storage/restore", "/api/optimizer"):
+        android_path = self.path == '/api/android/sessions' or re.fullmatch(
+            r'/api/android/sessions/[a-f0-9]{32}/(?:capture|review|cancel|accept)', self.path)
+        if self.path not in ("/api/import", "/api/storage/restore", "/api/optimizer", '/api/discs/edit') and not android_path:
             return self.reply(404, {"error": "Not found."})
-        if self.headers.get("Origin") not in ORIGINS or not secrets.compare_digest(self.headers.get("X-Import-Token", ""), TOKEN):
-            return self.reply(403, {"error": "Reload this page before refreshing builds."})
+        if not self.authorized():
+            return
+        if android_path:
+            try:
+                body = self.body()
+                with LOCK:
+                    if STATE['running']:
+                        return self.reply(409, {'error': 'Wait for the HoYoLAB import to finish before scanning.'})
+                source = json.loads((ROOT / 'data/latest.json').read_text())
+                if self.path == '/api/android/sessions':
+                    session = android_scan.create_session(
+                        body['serial'], body.get('scope', 'all'), body.get('filters', ''), source,
+                        body.get('mode', 'manual-selection'),
+                    )
+                    if session['scope']['mode'] == 'automatic-2340x1080':
+                        Thread(
+                            target=android_scan.run_automatic_scan,
+                            args=(session['id'], source),
+                            daemon=True,
+                        ).start()
+                else:
+                    parts = self.path.split('/')
+                    session_id, action = parts[4], parts[5]
+                    if action == 'capture':
+                        session = android_scan.capture_item(session_id, source)
+                    elif action == 'review':
+                        session = android_scan.review_item(
+                            session_id, body['captureId'], body['decision'], source)
+                    elif action == 'cancel':
+                        session = android_scan.cancel_session(session_id)
+                    else:
+                        with LOCK:
+                            current = storage.export_snapshot()
+                            if current['hash'] != body.get('expectedHash'):
+                                return self.reply(409, {'error': 'Builds changed during the scan. Reload and review it again.'})
+                            accepted = android_scan.accept_session(session_id, json.loads(current['payload']))
+                            validated = storage.validate_snapshot(accepted['snapshot'], storage.config()['uid'])
+                            write_snapshot(
+                                ROOT / 'data/latest.json',
+                                json.dumps(validated, ensure_ascii=False, indent=2) + '\n',
+                            )
+                        session = accepted['session']
+                return self.reply(200 if self.path != '/api/android/sessions' else 201, session)
+            except FileNotFoundError:
+                return self.reply(404, {'error': 'Import your HoYoLAB builds before scanning Android inventory.'})
+            except android_scan.AndroidScanError as error:
+                return self.reply(409, {'error': str(error)})
+            except (KeyError, TypeError, ValueError):
+                return self.reply(422, {'error': 'The Android scan request is invalid.'})
+            except Exception:
+                return self.reply(500, {'error': 'The Android scan could not be completed. Existing inventory is preserved.'})
         with LOCK:
             if STATE["running"]:
                 return self.reply(409, {"error": "An import is already running."})
-            if self.path in ("/api/storage/restore", "/api/optimizer"):
+            if self.path in ("/api/storage/restore", "/api/optimizer", '/api/discs/edit'):
                 try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if length <= 0 or length > storage.MAX_BYTES:
-                        return self.reply(413, {"error": "The saved version is too large or invalid."})
-                    self.connection.settimeout(20)
-                    body = json.loads(self.rfile.read(length))
+                    body = self.body(storage.MAX_BYTES)
+                    if self.path == '/api/discs/edit':
+                        return self.reply(200, disc_edits.mutate(body))
                     if self.path == '/api/optimizer':
                         storage.save_optimizer(body['settings'], body['expectedHash'])
                         return self.reply(200, {"saved": True})
@@ -139,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
                 except storage.SnapshotError as error:
                     return self.reply(409, {"error": str(error)})
                 except Exception:
+                    if self.path == '/api/discs/edit':
+                        return self.reply(422, {'error': 'The disc could not be saved. Reload and check the entered values.'})
                     return self.reply(422, {"error": "The saved version could not be loaded. Your previous builds are preserved."})
             STATE.update(running=True, message="Connecting to HoYoLAB…", outcome=None, finishedAt=None)
         Thread(target=run_import, daemon=True).start()

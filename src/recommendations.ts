@@ -7,7 +7,7 @@ import {
 } from './guides.ts';
 import type { Profile, Rule } from './optimizer.ts';
 import { blankRule, defaultProfile, number } from './optimizer.ts';
-import type { Agent } from './types.ts';
+import type { Agent, Disc, Stat } from './types.ts';
 
 // Keep imported HoYoLAB choices intact and label the fallback explicitly.
 // Guide weights never fabricate HoYoLAB flags or roll counts.
@@ -29,6 +29,42 @@ export function displayRecommendations(agent: Agent, profile?: Profile) {
               }))
         : [];
     return { source: stats.length ? ('Prydwen' as const) : null, stats };
+}
+
+export function discWithRecommendations(
+    agent: Agent,
+    disc: Disc,
+    profile?: Profile,
+) {
+    const recommendations = displayRecommendations(agent, profile);
+    const recommendedTypes = new Set(
+        recommendations.stats.map((stat) => stat.type),
+    );
+    const resolvedProfile = profile ?? recommendedProfile(agent);
+    const mainTypes = new Set(
+        recommendations.source === 'Prydwen'
+            ? (resolvedProfile.guidance?.mains[disc.position] ?? [])
+            : recommendedTypes,
+    );
+    const mark = (stat: Stat, preferred: boolean): Stat => ({
+        ...stat,
+        recommended:
+            recommendations.source === 'Prydwen'
+                ? preferred
+                : (stat.recommended ?? preferred),
+    });
+    return {
+        source: recommendations.source,
+        disc: {
+            ...disc,
+            main_properties: disc.main_properties.map((stat) =>
+                mark(stat, mainTypes.has(stat.type)),
+            ),
+            properties: disc.properties.map((stat) =>
+                mark(stat, recommendedTypes.has(stat.type)),
+            ),
+        },
+    };
 }
 
 export interface Guidance {
