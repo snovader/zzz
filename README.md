@@ -61,7 +61,8 @@ records or needing a phone/reimport. Failed or unknown artwork displays a generi
 disc symbol, with no repeated retries. These image requests omit the referrer;
 no account snapshot or credentials are sent to Enka.Network.
 
-`npm run build` checks TypeScript and produces the frontend. `npm run preview`
+`npm run typecheck` checks TypeScript without producing build output.
+`npm run build` runs that check and produces the frontend. `npm run preview`
 serves that build alongside the same local API. `npm test` checks filtering,
 equipment identity, Drive conflict handling, snapshot restoration, and local API
 access boundaries without contacting HoYoLAB or Google.
