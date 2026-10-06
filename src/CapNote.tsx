@@ -98,7 +98,10 @@ export function CapNote({
                     id={id}
                     role='note'
                     class='cap-popover'
-                    style={{ left: position.left, top: position.top }}
+                    style={{
+                        left: `${position.left}px`,
+                        top: `${position.top}px`,
+                    }}
                 >
                     <h4>{cap.effect}</h4>
                     <p class='cap-status'>
