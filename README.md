@@ -240,8 +240,11 @@ scores. Balanced, weighted and manual priority strategies remain in Advanced.
 
 - Balanced maximizes the lowest retained score, breaking ties by the average.
 - Weighted global maximizes the weighted average retained score, using editable
-  Agent importance (default 1, greater than 0 and at most 1,000). Multiplying all
-  of one Agent's stat weights by a constant does not change their importance.
+  Agent importance (default 1, greater than 0 and at most 1,000). Use importance,
+  not stat-weight scale, to prioritize an Agent: each matching guide main stat
+  adds a fixed five points, so multiplying all of one Agent's stat weights by a
+  constant changes how much those main stats count and can change retained
+  scores and the allocation.
 
 These modes ignore selection order and prefer fewer equipment changes on score
 ties. They combine up to 256 leading candidates per Agent, plus equipped builds
@@ -598,9 +601,13 @@ and the estimated chance of improving a build. Each agent's reference is the bes
 current build found by a bounded search (labeled exhaustive or approximate), using
 the permitted inventory. Projected replacements keep the reference's other five
 slots fixed and respect existing set effects, requirements, minima and caps.
-Unsupported or absent reference comparisons show quality potential without a
-numeric improvement chance. This is a shortlist, not a full hypothetical roster
-allocation; combinations of multiple upgraded discs may unlock other builds.
+Rolls never change a disc's set or main stat, so a disc that would break a set
+or main-stat requirement or change an active 4-piece bonus in that position,
+such as a 2-piece-set disc in a slot the reference fills from its 4-piece set,
+is left out; a note counts these per agent. Other unsupported or absent
+reference comparisons show quality potential without a numeric improvement
+chance. This is a shortlist, not a full hypothetical roster allocation;
+combinations of multiple upgraded discs may unlock other builds.
 
 Ranking prioritizes improvement chance, then expected quality. Nonzero chances below
 10% are labeled long shots, using an app heuristic. Suggested checkpoints

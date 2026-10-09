@@ -1,6 +1,14 @@
 import { inventoryDiscs } from './data.ts';
 import type { OptimizerSettings, Profile } from './optimizer.ts';
-import { canUse, evaluate, isLocked, loadout, number } from './optimizer.ts';
+import {
+    canUse,
+    changedFourPieces,
+    evaluate,
+    isLocked,
+    loadout,
+    number,
+    slotViolations,
+} from './optimizer.ts';
 import { discQuality } from './ratings.ts';
 import { recommendedProfile } from './recommendations.ts';
 import { searchAgent } from './search.ts';
@@ -288,6 +296,7 @@ export function suggestUpgrades(
             result.notes.push(
                 `${agent.name}: no feasible current reference found. Suggestions show roll quality only.`,
             );
+        let misfits = 0;
         for (const entry of valid) {
             if (performance.now() >= deadline) {
                 result.timedOut = true;
@@ -322,6 +331,20 @@ export function suggestUpgrades(
             )
                 continue;
             if (discQuality(agent, disc, profile).score === null) continue;
+            // Rolls never change a disc's set or main stat. If swapping it into
+            // the reference breaks a requirement or changes an active 4-piece
+            // bonus (which search preserves), no finish can beat the reference.
+            const placed = baseline?.map((d) =>
+                d.position === disc.position ? disc : d,
+            );
+            if (
+                placed &&
+                (slotViolations(placed, profile).length ||
+                    changedFourPieces(agent.discs, placed).length)
+            ) {
+                misfits++;
+                continue;
+            }
             progress(
                 `Estimating ${agent.name} · ${disc.set_effect.name} [${disc.position}] +${disc.level}…`,
             );
@@ -438,6 +461,10 @@ export function suggestUpgrades(
                 })),
             });
         }
+        if (misfits)
+            result.notes.push(
+                `${agent.name}: ${misfits} disc${misfits === 1 ? '' : 's'} left out because, with the reference's other five slots fixed, the set or main stat would break a requirement or change an active 4-piece bonus.`,
+            );
     }
     return finish(result);
 }

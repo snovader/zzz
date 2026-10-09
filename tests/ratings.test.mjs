@@ -189,6 +189,28 @@ test('readiness never infers main-stat or set requirements from currently equipp
     );
 });
 
+test('readiness matches guide 4-piece sets apart from apostrophe typography', () => {
+    const readiness = (name) =>
+        buildReadiness(
+            agent({
+                discs: Array.from({ length: 6 }, (_, i) =>
+                    disc(undefined, {
+                        position: i + 1,
+                        set_effect: { id: i < 4 ? 10 : 11, name },
+                    }),
+                ),
+            }),
+            {
+                ...profile(),
+                guidance: { mains: {}, sets: ["Phaethon's Melody"] },
+            },
+        ).find((c) => c.label === 'Set requirements').status;
+    assert.equal(readiness('Phaethonʼs Melody'), 'met');
+    assert.equal(readiness('Phaethon＇s Melody'), 'met');
+    assert.equal(readiness('Phaethon’s Melody'), 'met');
+    assert.equal(readiness('Phaethons Melody'), 'missing');
+});
+
 test("Sunna cap readiness saturates without lowering the disc's reusable quality", () => {
     const make = (atk) =>
         agent({

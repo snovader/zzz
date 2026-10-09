@@ -1,4 +1,5 @@
 import type { DiscEntry } from './data.ts';
+import { setNameKey } from './data.ts';
 import type { Profile } from './optimizer.ts';
 import {
     displayRecommendations,
@@ -11,16 +12,6 @@ export interface DiscAgentMatch {
     main: Stat[];
     substats: Stat[];
 }
-
-// Compare the guide's set names exactly apart from typography, not by substring
-// or fuzzy matching. Imported item-type IDs are not the guide's set identifiers.
-const setName = (name: string) =>
-    name
-        .normalize('NFKC')
-        .trim()
-        .toLowerCase()
-        .replace(/[‘’]/g, "'")
-        .replace(/\s+/g, ' ');
 
 // A set-and-stat browsing shortlist, not a build-score test. Prepare the
 // roster once; resolving profiles inside the disc × agent loop is expensive.
@@ -35,7 +26,7 @@ export function inventoryRecommendations(
             const profile = profiles[agent.id] ?? recommendedProfile(agent);
             return {
                 agent,
-                sets: new Set((profile.guidance?.sets ?? []).map(setName)),
+                sets: new Set((profile.guidance?.sets ?? []).map(setNameKey)),
                 substats: new Set(
                     displayRecommendations(agent, profile).stats.map(
                         (stat) => stat.type,
@@ -62,7 +53,8 @@ export function inventoryRecommendations(
                         // Set and stat suitability must belong to the SAME agent.
                         // Equipped/default optimizer requirements are not evidence
                         // that a set is recommended. Missing set guidance fails closed.
-                        if (!sets.has(setName(disc.set_effect.name))) return [];
+                        if (!sets.has(setNameKey(disc.set_effect.name)))
+                            return [];
                         // Imported recommended flags belong to the original wearer, not
                         // another candidate Agent. Match exact types (flat ≠ percentage).
                         const matchedSubs = disc.properties.filter((stat) =>
