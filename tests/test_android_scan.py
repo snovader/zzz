@@ -10,7 +10,16 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from scripts import android_scan, import_builds, storage
+from scripts import (
+    android_common,
+    android_device,
+    android_ocr,
+    android_reconcile,
+    android_sessions,
+    android_traversal,
+    import_builds,
+    storage,
+)
 from scripts.import_builds import refresh_disc_inventory
 
 
@@ -157,7 +166,7 @@ def staged_item(capture_id, value, reconciliation=None):
 
 class AndroidOcrTests(unittest.TestCase):
     def test_normalizes_stats_and_retains_observed_roll_counts(self):
-        result = android_scan.parse_observations(observations('3O%'), source())
+        result = android_ocr.parse_observations(observations('3O%'), source())
         self.assertEqual(result['issues'], [])
         self.assertEqual(
             result['disc']['main_properties'][0],
@@ -191,7 +200,7 @@ class AndroidOcrTests(unittest.TestCase):
             {'text': 'Anomaly Proficiency +2', 'confidence': 1, 'x': 0.728, 'y': 0.217},
             {'text': '27', 'confidence': 1, 'x': 0.917, 'y': 0.226},
         ]
-        result = android_scan.parse_observations(actual, source())
+        result = android_ocr.parse_observations(actual, source())
         self.assertEqual(result['issues'], [])
         self.assertEqual(result['disc']['position'], 1)
         self.assertEqual(result['disc']['main_properties'][0]['value'], '2200')
@@ -201,15 +210,15 @@ class AndroidOcrTests(unittest.TestCase):
         )
 
     def test_flags_impossible_values_instead_of_guessing(self):
-        result = android_scan.parse_observations(observations('29%'), source())
+        result = android_ocr.parse_observations(observations('29%'), source())
         self.assertIsNone(result['disc'])
         self.assertIn('main-stat value is impossible', ' '.join(result['issues']))
-        low = android_scan.parse_observations(observations(confidence=0.2), source())
+        low = android_ocr.parse_observations(observations(confidence=0.2), source())
         self.assertIn('OCR confidence is low', ' '.join(low['warnings']))
 
     def test_equipped_reconciliation_is_exact_and_ambiguity_is_exposed(self):
-        parsed = android_scan.parse_observations(observations(), source(disc()))
-        unique = android_scan._reconciliation(parsed, source(disc()))
+        parsed = android_ocr.parse_observations(observations(), source(disc()))
+        unique = android_reconcile._reconciliation(parsed, source(disc()))
         self.assertFalse(unique['reviewRequired'])
         self.assertEqual(unique['decision'], 'equipped:1011:5')
         self.assertEqual(unique['equippedCandidates'][0]['agentId'], 1011)
@@ -219,7 +228,7 @@ class AndroidOcrTests(unittest.TestCase):
                 'build': {'id': 1021, 'name': 'Billy', 'discs': [copy.deepcopy(disc())]},
             }
         )
-        ambiguous = android_scan._reconciliation(parsed, duplicate)
+        ambiguous = android_reconcile._reconciliation(parsed, duplicate)
         self.assertTrue(ambiguous['reviewRequired'])
         self.assertEqual(len(ambiguous['equippedCandidates']), 2)
 
@@ -254,7 +263,7 @@ class AndroidOcrTests(unittest.TestCase):
 
 class AndroidOcrValidationTests(unittest.TestCase):
     def parse(self, *args, **kwargs):
-        return android_scan.parse_observations(panel(*args, **kwargs), source())
+        return android_ocr.parse_observations(panel(*args, **kwargs), source())
 
     def test_missing_percent_cannot_drop_a_substat_from_an_upgraded_disc(self):
         substats = ['CRIT Rate +1 4.8%', 'ATK +1 38', 'PEN +1 18', 'CRIT DMG +0 4.8%']
@@ -350,14 +359,14 @@ class AndroidReconciliationTests(unittest.TestCase):
                 ),
             ],
         }
-        parsed = android_scan.parse_observations(observations(), current)
-        result = android_scan._reconciliation(parsed, current)
+        parsed = android_ocr.parse_observations(observations(), current)
+        result = android_reconcile._reconciliation(parsed, current)
         self.assertEqual(result['existingCandidates'], ['1' * 32, '5' * 32])
         self.assertTrue(result['reviewRequired'])
         self.assertIsNone(result['decision'])
 
         current['discInventory']['items'].append(record('6' * 32, disc()))
-        exact = android_scan._reconciliation(parsed, current)
+        exact = android_reconcile._reconciliation(parsed, current)
         self.assertEqual(exact['existingCandidates'][0], '6' * 32)
         self.assertFalse(exact['reviewRequired'])
         self.assertEqual(exact['decision'], f'existing:{"6" * 32}')
@@ -368,11 +377,11 @@ class SessionTestCase(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name) / 'android-scans'
-        self.patch = patch.object(android_scan, 'SCAN_ROOT', self.root)
+        self.patch = patch.object(android_common, 'SCAN_ROOT', self.root)
         self.patch.start()
         self.addCleanup(self.patch.stop)
         # Fixtures reuse one session ID; real sessions never share an ID.
-        self.addCleanup(android_scan._CANCEL_EVENTS.clear)
+        self.addCleanup(android_sessions._CANCEL_EVENTS.clear)
 
     def save_session(self, items, status='capturing', automatic=False, verified=False, **extra):
         session_id = 'a' * 32
@@ -397,14 +406,14 @@ class SessionTestCase(unittest.TestCase):
             'items': items,
             **extra,
         }
-        android_scan._save_session(session)
+        android_sessions._save_session(session)
         return session_id
 
     def load(self, session_id='a' * 32):
-        return android_scan._load_session(session_id)
+        return android_sessions._load_session(session_id)
 
     def parsed(self, current=None):
-        return android_scan.parse_observations(observations(), current or source())
+        return android_ocr.parse_observations(observations(), current or source())
 
 
 class AndroidMergeTests(SessionTestCase):
@@ -415,13 +424,13 @@ class AndroidMergeTests(SessionTestCase):
                 staged_item('2' * 16, copy.deepcopy(disc())),
             ]
         )
-        result = android_scan.accept_session(session_id, source(), HASH, keep)['snapshot']
+        result = android_sessions.accept_session(session_id, source(), HASH, keep)['snapshot']
         items = result['discInventory']['items']
         self.assertEqual(len(items), 2)
         self.assertEqual(len({item['physicalId'] for item in items}), 2)
         self.assertEqual(
-            android_scan.disc_fingerprint(items[0]['disc']),
-            android_scan.disc_fingerprint(items[1]['disc']),
+            android_reconcile.disc_fingerprint(items[0]['disc']),
+            android_reconcile.disc_fingerprint(items[1]['disc']),
         )
 
     def test_partial_rescan_updates_selected_identity_without_deleting_missing(self):
@@ -476,7 +485,7 @@ class AndroidMergeTests(SessionTestCase):
             'decision': f'existing:{existing_id}:equipped:1011:5',
         }
         session_id = self.save_session([staged_item('3' * 16, disc(), reconciliation)])
-        result = android_scan.accept_session(session_id, previous, HASH, keep)['snapshot']
+        result = android_sessions.accept_session(session_id, previous, HASH, keep)['snapshot']
         items = {item['physicalId']: item for item in result['discInventory']['items']}
         self.assertEqual(set(items), {existing_id, untouched_id})
         self.assertEqual(items[existing_id]['disc']['level'], 15)
@@ -488,10 +497,10 @@ class AndroidMergeTests(SessionTestCase):
 
     def test_session_directories_are_owner_only_and_record_the_export_hash(self):
         with (
-            patch.object(android_scan, '_device', return_value={'model': 'Fixture'}),
-            patch.object(android_scan, 'ocr_status', return_value={'ready': True, 'message': ''}),
+            patch.object(android_device, '_device', return_value={'model': 'Fixture'}),
+            patch.object(android_ocr, 'ocr_status', return_value={'ready': True, 'message': ''}),
         ):
-            session = android_scan.create_session('test', 'all', '', source(), source_hash=HASH)
+            session = android_sessions.create_session('test', 'all', '', source(), source_hash=HASH)
         directory = self.root / session['id']
         self.assertEqual(stat.S_IMODE(self.root.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
@@ -501,24 +510,24 @@ class AndroidMergeTests(SessionTestCase):
     def test_identical_copies_matching_one_equipped_slot_require_review(self):
         current = source(disc())
         session_id = self.save_session([])
-        with patch.object(android_scan, 'parse_screenshot', side_effect=lambda *_: self.parsed(current)):
-            android_scan._append_capture(session_id, current, HASH, 'capturing', b'png', (2340, 1080), 'one')
+        with patch.object(android_ocr, 'parse_screenshot', side_effect=lambda *_: self.parsed(current)):
+            android_sessions._append_capture(session_id, current, HASH, 'capturing', b'png', (2340, 1080), 'one')
             self.assertEqual(self.load()['items'][0]['reconciliation']['decision'], 'equipped:1011:5')
-            android_scan._append_capture(session_id, current, HASH, 'capturing', b'png', (2340, 1080), 'two')
+            android_sessions._append_capture(session_id, current, HASH, 'capturing', b'png', (2340, 1080), 'two')
         items = self.load()['items']
         self.assertEqual([item['reconciliation']['reviewRequired'] for item in items], [True, True])
         self.assertEqual([item['reconciliation']['decision'] for item in items], [None, None])
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'Resolve every ambiguous'):
-            android_scan.accept_session(session_id, current, HASH, keep)
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'Resolve every ambiguous'):
+            android_sessions.accept_session(session_id, current, HASH, keep)
 
         for item in items:
-            android_scan.review_item(session_id, item['id'], 'equipped:1011:5')
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'same equipped Agent slot'):
-            android_scan.accept_session(session_id, current, HASH, keep)
+            android_sessions.review_item(session_id, item['id'], 'equipped:1011:5')
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'same equipped Agent slot'):
+            android_sessions.accept_session(session_id, current, HASH, keep)
         self.assertEqual(self.load()['status'], 'capturing')
 
-        android_scan.review_item(session_id, items[1]['id'], 'new')
-        result = android_scan.accept_session(session_id, current, HASH, keep)
+        android_sessions.review_item(session_id, items[1]['id'], 'new')
+        result = android_sessions.accept_session(session_id, current, HASH, keep)
         equipped = [item['equipped'] for item in result['snapshot']['discInventory']['items']]
         self.assertEqual(sorted(equipped, key=bool), [None, {'agentId': 1011, 'slot': 5, 'match': 'reviewed'}])
 
@@ -529,10 +538,12 @@ class AndroidMergeTests(SessionTestCase):
             raise storage.SnapshotError('The scanned Drive Disc does not match its equipped observation.')
 
         with self.assertRaisesRegex(storage.SnapshotError, 'does not match its equipped observation'):
-            android_scan.accept_session(session_id, source(), HASH, reject)
+            android_sessions.accept_session(session_id, source(), HASH, reject)
         self.assertEqual(self.load()['status'], 'reviewing')
         committed = []
-        result = android_scan.accept_session(session_id, source(), HASH, lambda value: committed.append(value) or value)
+        result = android_sessions.accept_session(
+            session_id, source(), HASH, lambda value: committed.append(value) or value
+        )
         self.assertEqual(len(committed), 1)
         self.assertEqual(result['session']['status'], 'accepted')
 
@@ -540,18 +551,18 @@ class AndroidMergeTests(SessionTestCase):
         session_id = self.save_session([staged_item('1' * 16, disc())], status='reviewing')
         unchanged = source()
         unchanged['optimizer'] = {'changed': True}
-        self.assertEqual(android_scan.accept_session(session_id, unchanged, 'e' * 64, keep)['added'], 1)
+        self.assertEqual(android_sessions.accept_session(session_id, unchanged, 'e' * 64, keep)['added'], 1)
 
         session_id = self.save_session([staged_item('1' * 16, disc())], status='reviewing')
         current = source()
         current['discInventory'] = {'version': 1, 'items': [record('b' * 32, disc())]}
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'Builds changed during the scan'):
-            android_scan.accept_session(session_id, copy.deepcopy(current), 'e' * 64, keep)
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'Builds changed during the scan'):
+            android_sessions.accept_session(session_id, copy.deepcopy(current), 'e' * 64, keep)
         session = self.load()
         self.assertEqual(session['status'], 'reviewing')
         self.assertEqual(session['items'][0]['sourceHash'], 'e' * 64)
         self.assertEqual(session['items'][0]['reconciliation']['decision'], f'existing:{"b" * 32}')
-        result = android_scan.accept_session(session_id, copy.deepcopy(current), 'e' * 64, keep)
+        result = android_sessions.accept_session(session_id, copy.deepcopy(current), 'e' * 64, keep)
         self.assertEqual((result['added'], result['updated']), (0, 1))
         self.assertEqual(len(result['snapshot']['discInventory']['items']), 1)
 
@@ -565,12 +576,12 @@ class AndroidMergeTests(SessionTestCase):
             ],
         }
         parsed = self.parsed(current)
-        item = staged_item('1' * 16, parsed['disc'], android_scan._reconciliation(parsed, current))
+        item = staged_item('1' * 16, parsed['disc'], android_reconcile._reconciliation(parsed, current))
         self.assertTrue(item['reconciliation']['reviewRequired'])
         self.assertIn('b' * 32, item['reconciliation']['existingCandidates'])
         session_id = self.save_session([item], status='reviewing')
-        android_scan.review_item(session_id, item['id'], f'existing:{"b" * 32}')
-        result = android_scan.accept_session(session_id, current, HASH, keep)
+        android_sessions.review_item(session_id, item['id'], f'existing:{"b" * 32}')
+        result = android_sessions.accept_session(session_id, current, HASH, keep)
         self.assertEqual((result['added'], result['updated']), (0, 1))
         items = {value['physicalId']: value for value in result['snapshot']['discInventory']['items']}
         self.assertEqual(set(items), {'b' * 32, 'c' * 32})
@@ -601,7 +612,7 @@ class AndroidMergeTests(SessionTestCase):
                 excluded,
             ]
             session_id = self.save_session(items, status='reviewing', automatic=True, verified=True)
-            return android_scan.accept_session(session_id, current, HASH, keep)
+            return android_sessions.accept_session(session_id, current, HASH, keep)
 
         partial = run(included=False)
         self.assertEqual(partial['removed'], 0)
@@ -620,14 +631,14 @@ class AndroidMergeTests(SessionTestCase):
         self.assertIn('1 older record removed', complete['session']['message'])
 
     def test_reviewing_and_failed_scans_can_be_discarded(self):
-        with patch.object(android_scan, 'adb_executable', return_value=None):
+        with patch.object(android_device, 'adb_executable', return_value=None):
             for status in ('reviewing', 'failed'):
                 session_id = self.save_session([staged_item('1' * 16, disc())], status=status)
-                self.assertEqual(android_scan.scanner_status()['recoverableSessionId'], session_id)
-                self.assertEqual(android_scan.cancel_session(session_id)['status'], 'cancelled')
-                self.assertIsNone(android_scan.scanner_status()['recoverableSessionId'])
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'already ended'):
-            android_scan.review_item('a' * 32, '1' * 16, 'new')
+                self.assertEqual(android_sessions.scanner_status()['recoverableSessionId'], session_id)
+                self.assertEqual(android_sessions.cancel_session(session_id)['status'], 'cancelled')
+                self.assertIsNone(android_sessions.scanner_status()['recoverableSessionId'])
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'already ended'):
+            android_sessions.review_item('a' * 32, '1' * 16, 'new')
 
     def test_accept_during_manual_capture_is_not_reverted(self):
         session_id = self.save_session([staged_item('1' * 16, disc())])
@@ -635,7 +646,7 @@ class AndroidMergeTests(SessionTestCase):
 
         def ocr_while_accepting(*_):
             worker = threading.Thread(
-                target=lambda: accepted.append(android_scan.accept_session(session_id, source(), HASH, keep)),
+                target=lambda: accepted.append(android_sessions.accept_session(session_id, source(), HASH, keep)),
             )
             worker.start()
             worker.join(5)
@@ -643,18 +654,18 @@ class AndroidMergeTests(SessionTestCase):
             return self.parsed()
 
         with (
-            patch.object(android_scan, 'stable_capture', return_value=(b'png', (2340, 1080), 'new')),
-            patch.object(android_scan, 'parse_screenshot', side_effect=ocr_while_accepting),
+            patch.object(android_device, 'stable_capture', return_value=(b'png', (2340, 1080), 'new')),
+            patch.object(android_ocr, 'parse_screenshot', side_effect=ocr_while_accepting),
         ):
-            with self.assertRaisesRegex(android_scan.AndroidScanError, 'no longer accepting captures'):
-                android_scan.capture_item(session_id, source(), HASH)
+            with self.assertRaisesRegex(android_common.AndroidScanError, 'no longer accepting captures'):
+                android_sessions.capture_item(session_id, source(), HASH)
         session = self.load()
         self.assertEqual(session['status'], 'accepted')
         self.assertEqual(len(session['items']), 1)
         self.assertEqual(len(accepted[0]['snapshot']['discInventory']['items']), 1)
         self.assertEqual(list((self.root / session_id / 'captures').glob('*.png')), [])
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'already ended'):
-            android_scan.accept_session(session_id, source(), HASH, keep)
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'already ended'):
+            android_sessions.accept_session(session_id, source(), HASH, keep)
 
 
 class FakePhone:
@@ -701,7 +712,7 @@ class FakePhone:
         return [entry[1:] for entry in self.inputs if entry[0] == 'tap']
 
     def tap(self, serial, x, y, dimensions):
-        profile = android_scan.AUTOMATIC_PROFILE
+        profile = android_device.AUTOMATIC_PROFILE
         row, column = profile['rows'].index(y), profile['columns'].index(x)
         self.inputs.append(('tap', row, column))
         index = (self.offset + row) * 7 + column
@@ -746,15 +757,15 @@ class FakePhone:
 
     def patches(self, parse):
         return [
-            patch.object(android_scan, 'capture_png', side_effect=self.capture),
-            patch.object(android_scan, '_scroll_thumb', side_effect=self.thumb),
-            patch.object(android_scan, '_selected_cell', side_effect=self.selected_cell),
-            patch.object(android_scan, '_screen_signature', side_effect=self.signature),
-            patch.object(android_scan, 'recognize', side_effect=self.recognize),
-            patch.object(android_scan, 'tap', side_effect=self.tap),
-            patch.object(android_scan, 'swipe', side_effect=self.swipe),
-            patch.object(android_scan, 'parse_screenshot', side_effect=parse),
-            patch.object(android_scan, 'time'),
+            patch.object(android_device, 'capture_png', side_effect=self.capture),
+            patch.object(android_device, '_scroll_thumb', side_effect=self.thumb),
+            patch.object(android_device, '_selected_cell', side_effect=self.selected_cell),
+            patch.object(android_device, '_screen_signature', side_effect=self.signature),
+            patch.object(android_ocr, 'recognize', side_effect=self.recognize),
+            patch.object(android_device, 'tap', side_effect=self.tap),
+            patch.object(android_device, 'swipe', side_effect=self.swipe),
+            patch.object(android_ocr, 'parse_screenshot', side_effect=parse),
+            patch.object(android_traversal, 'time'),
         ]
 
 
@@ -800,7 +811,7 @@ class AndroidAutomaticScanTests(SessionTestCase):
         for item in patches:
             item.start()
         try:
-            android_scan.run_automatic_scan(session_id, current or source(), HASH)
+            android_traversal.run_automatic_scan(session_id, current or source(), HASH)
         finally:
             for item in patches:
                 item.stop()
@@ -920,7 +931,7 @@ class AndroidAutomaticScanTests(SessionTestCase):
             current = source()
             current['discInventory'] = {'version': 1, 'items': [record('b' * 32, unobserved)]}
             session = self.run_scan(phone, expected=expected, current=current)
-            return session, android_scan.accept_session('a' * 32, current, HASH, keep)
+            return session, android_sessions.accept_session('a' * 32, current, HASH, keep)
 
         # The same setup with every gate passing does replace the unobserved record.
         session, result = accept(FakePhone(24), 24)
@@ -943,7 +954,7 @@ class AndroidAutomaticScanTests(SessionTestCase):
         phone = FakePhone(3)
 
         def ocr_while_cancelling(*_):
-            worker = threading.Thread(target=android_scan.cancel_session, args=('a' * 32,))
+            worker = threading.Thread(target=android_sessions.cancel_session, args=('a' * 32,))
             worker.start()
             worker.join(5)
             self.assertFalse(worker.is_alive(), 'cancel must not wait for OCR')
@@ -959,15 +970,15 @@ class AndroidAutomaticScanTests(SessionTestCase):
 
     def test_cancel_between_items_stops_before_the_next_tap(self):
         phone = FakePhone(3)
-        progress = android_scan._automatic_progress
+        progress = android_traversal._automatic_progress
 
         def progress_then_cancel(session_id, message):
             progress(session_id, message)
-            worker = threading.Thread(target=android_scan.cancel_session, args=(session_id,))
+            worker = threading.Thread(target=android_sessions.cancel_session, args=(session_id,))
             worker.start()
             worker.join(5)
 
-        with patch.object(android_scan, '_automatic_progress', side_effect=progress_then_cancel):
+        with patch.object(android_traversal, '_automatic_progress', side_effect=progress_then_cancel):
             session = self.run_scan(phone)
         self.assertEqual(session['status'], 'cancelled')
         self.assertEqual(len(session['items']), 1)
@@ -983,8 +994,8 @@ class AndroidAutomaticScanTests(SessionTestCase):
         self.assertEqual(duplicate['warnings'], [])
         self.assertFalse(duplicate['included'])
         self.assertEqual(duplicate['reconciliation']['decision'], 'exclude')
-        with self.assertRaisesRegex(android_scan.AndroidScanError, 'validation issues cannot be included'):
-            android_scan.review_item('a' * 32, duplicate['id'], 'new')
+        with self.assertRaisesRegex(android_common.AndroidScanError, 'validation issues cannot be included'):
+            android_sessions.review_item('a' * 32, duplicate['id'], 'new')
 
 
 if __name__ == '__main__':

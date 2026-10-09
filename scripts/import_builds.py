@@ -72,9 +72,9 @@ def write_snapshot(path: Path, payload: str | bytes) -> None:
 def refresh_disc_inventory(inventory: dict, agents: list[dict]) -> dict:
     """Carry reviewed identities across an import without guessing between copies."""
     try:
-        from scripts.android_scan import disc_fingerprint
+        from scripts.android_reconcile import disc_fingerprint
     except ModuleNotFoundError:
-        from android_scan import disc_fingerprint
+        from android_reconcile import disc_fingerprint
     observed = {(entry['build']['id'], disc['position']): disc for entry in agents for disc in entry['build']['discs']}
     for item in inventory['items']:
         prior = item.get('equipped')

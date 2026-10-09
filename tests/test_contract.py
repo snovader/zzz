@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import unittest
 
-from scripts import android_scan, disc_edits, storage
+from scripts import android_reconcile, disc_edits, storage
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures/contract'
 EXPECTED = json.loads((FIXTURES / 'expected.json').read_text())
@@ -59,7 +59,7 @@ class ContractTests(unittest.TestCase):
                 source = load(name)
                 classes = fingerprint_classes(source, storage.disc_fingerprint)
                 # Android reconciliation compares a hash of the same identity.
-                self.assertEqual(fingerprint_classes(source, android_scan.disc_fingerprint), classes)
+                self.assertEqual(fingerprint_classes(source, android_reconcile.disc_fingerprint), classes)
                 actual = {
                     'fingerprintClasses': classes,
                     'inventoryKeys': sorted(disc_edits.inventory_keys(source)),
