@@ -138,7 +138,10 @@ test('accepted unequipped physical discs are available without donor opt-in and 
     assert.equal(assigned.length, new Set(assigned).size);
 });
 
-test('every allocation mode uses corrected stats and excludes deleted physical and equipped entries', () => {
+test('every allocation mode uses corrected stats and excludes deleted physical and equipped entries', (t) => {
+    // Roster budgets are wall-clock deadlines; a stalled process could expire
+    // them before the edited disc is searched. A frozen clock never expires.
+    t.mock.method(performance, 'now', () => 0);
     for (const mode of [
         'single',
         'priority',
