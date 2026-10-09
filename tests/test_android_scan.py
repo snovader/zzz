@@ -244,6 +244,23 @@ class AndroidOcrValidationTests(unittest.TestCase):
         self.assertIsNone(dropped['disc'])
         self.assertIn('must show four substats', ' '.join(dropped['issues']))
 
+    def test_missing_percent_is_not_filled_from_the_next_substat(self):
+        # CRIT DMG's 4.8% also agrees with CRIT Rate's +1 marker, so a borrowed
+        # value would pass every other check.
+        borrowed = self.parse(
+            'Level +9/15', 'ATK 21%', ['CRIT Rate +1 4.8', 'CRIT DMG +0 4.8%', 'ATK +1 38', 'PEN +1 18'],
+        )
+        self.assertIsNone(borrowed['disc'])
+        self.assertIn('must show four substats', ' '.join(borrowed['issues']))
+        split = self.parse(
+            'Level +9/15', 'ATK 21%', ['CRIT Rate +1', '4.8%', 'CRIT DMG +0 4.8%', 'ATK +1 38', 'PEN +1', '18'],
+        )
+        self.assertEqual(split['issues'], [])
+        self.assertEqual(
+            [(item['name'], item['value'], item['upgrades']) for item in split['disc']['properties']],
+            [('CRIT Rate', '4.8%', 1), ('CRIT DMG', '4.8%', 0), ('ATK', '38', 1), ('PEN', '18', 1)],
+        )
+
     def test_total_rolls_must_match_the_enhancement_level(self):
         fresh = self.parse('Level +0/15', 'ATK 7.5%', ['CRIT Rate +0 2.4%', 'CRIT DMG +0 4.8%', 'PEN +0 9'])
         self.assertEqual(fresh['issues'], [])
