@@ -451,12 +451,29 @@ level and rank cannot have. Where a scan could be an existing physical disc or a
 HoYoLAB observation, choose the identity explicitly. Nothing enters the optimizer
 until **Accept validated discs** is used.
 
-Automatic traversal first returns the scrollbar to the first row, reads the storage
-count, confirms each yellow selection border, advances exactly one seven-disc row at
-a time, checks scrollbar movement, and verifies that one more scroll cannot move past
-the final row. It reports complete coverage only when the captured count, every OCR
-validation, row continuity, and end-of-list gate all pass. Cancellation is checked
-between items. Keep the game foregrounded and do not touch the inventory during a run.
+Automatic traversal reads the storage count, scrolls back until two swipes in a row
+leave the scrollbar in place at the first row, confirms each yellow selection border,
+and advances one seven-disc row at a time. The scrollbar's thumb length and per-row
+step depend on how many discs you have, so neither is a fixed calibration: the thumb
+length is measured at the first row and must not change, and the first scroll
+calibrates the step. That step can be at most a third of the thumb length (three rows
+are visible) and at least 6 px; an inventory too large for single rows to show on the
+scrollbar cannot be verified. Every later scroll must match the step, and any mismatch
+stops the run as partial. At the end of the list:
+
+- one more scroll must leave the scrollbar in place, with the last disc still selected
+  in its cell and its detail panel unchanged;
+- every recorded scrollbar position must fall on the line from the first row to the
+  last, so small per-scroll errors cannot add up to a skipped or repeated row;
+- when the cell after the last counted disc is on screen, tapping it must select
+  nothing new, which catches a count misread inside the final row (140 read as 139);
+- a second read of the storage count, from the final screen, must match the first.
+
+Complete coverage is reported only when the captured count, every OCR validation and
+all of these gates pass. Any failure or doubt leaves the scan **partial**, and a
+partial scan never removes inventory. The session records the scrollbar measurements
+under `traversal` for checking against a real phone. Cancellation is checked between
+items. Keep the game foregrounded and do not touch the inventory during a run.
 
 Captured PNGs and staged session files live under `data/android-scans/` with
 owner-only permissions. That directory is ignored by Git and is not included in a

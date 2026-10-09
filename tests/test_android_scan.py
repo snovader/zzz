@@ -1,5 +1,6 @@
 import copy
 from datetime import datetime, timezone
+import hashlib
 from pathlib import Path
 import stat
 import tempfile
@@ -7,7 +8,9 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from scripts import android_scan, storage
+from PIL import Image
+
+from scripts import android_scan, import_builds, storage
 from scripts.import_builds import refresh_disc_inventory
 
 
@@ -655,28 +658,99 @@ class AndroidMergeTests(SessionTestCase):
 
 
 class FakePhone:
-    """Stands in for adb: records input and reports the tapped cell as selected."""
+    """Stands in for adb and the game: `count` discs in a seven-column grid, three rows visible.
 
-    def __init__(self, signatures):
-        self.taps = []
-        self.swipes = []
-        self.signatures = iter(signatures)
+    Captures are opaque tokens; the patched screen readers look up the grid
+    state each one was taken in. The scrollbar thumb is `length` pixels long
+    and moves `step` pixels per row, or by `moves[k]` on the k-th row.
+    """
+
+    TRACK_TOP = 280
+
+    def __init__(
+        self,
+        count,
+        panels=None,
+        offset=0,
+        length=39,
+        step=13,
+        moves=None,
+        shown=None,
+        jumps=None,
+        resize_after=None,
+        stuck=False,
+    ):
+        self.count = count
+        self.panels = panels or [f'disc-{index}' for index in range(count)]
+        self.offset = offset  # The first visible row.
+        self.length = length
+        self.step = step
+        self.moves = moves
+        # What OCR reads as the storage count.
+        self.shown = count if shown is None else shown
+        self.jumps = jumps or {}  # Forward scroll number → rows it moves.
+        self.resize_after = resize_after
+        self.stuck = stuck  # Ignore swipes toward the first row.
+        self.forward = 0
         self.selected = None
+        self.inputs = []
+        self.frames = {}
+
+    @property
+    def taps(self):
+        return [entry[1:] for entry in self.inputs if entry[0] == 'tap']
 
     def tap(self, serial, x, y, dimensions):
-        self.taps.append((x, y))
         profile = android_scan.AUTOMATIC_PROFILE
-        self.selected = (profile['rows'].index(y), profile['columns'].index(x))
+        row, column = profile['rows'].index(y), profile['columns'].index(x)
+        self.inputs.append(('tap', row, column))
+        index = (self.offset + row) * 7 + column
+        if index < self.count:
+            self.selected = index
 
-    def swipe(self, *arguments):
-        self.swipes.append(arguments)
+    def swipe(self, serial, start, end, duration, dimensions):
+        forward = start[1] > end[1]
+        self.inputs.append(('swipe', 'forward' if forward else 'back'))
+        if forward:
+            self.forward += 1
+            self.offset = min(self.offset + self.jumps.get(self.forward, 1), max(0, (self.count + 6) // 7 - 3))
+            if self.forward == self.resize_after:
+                self.length += 8
+        elif not self.stuck:
+            self.offset = max(0, self.offset - 2)
+
+    def capture(self, serial):
+        frame = f'frame-{len(self.frames)}'.encode()
+        self.frames[frame] = (self.offset, self.selected, self.length)
+        return frame, (2340, 1080)
+
+    def thumb(self, frame):
+        offset, _, length = self.frames[frame]
+        top = self.TRACK_TOP + (sum(self.moves[:offset]) if self.moves else offset * self.step)
+        return top, top + length - 1
+
+    def selected_cell(self, frame):
+        offset, selected, _ = self.frames[frame]
+        if selected is None:
+            return None
+        row, column = divmod(selected, 7)
+        return (row - offset, column) if 0 <= row - offset < 3 else None
+
+    def signature(self, frame):
+        selected = self.frames[frame][1]
+        panel = 'none' if selected is None else self.panels[selected]
+        return panel, Image.frombytes('L', (8, 8), hashlib.sha256(panel.encode()).digest() * 2)
+
+    def recognize(self, path):
+        return [{'text': f'Drive Disc Storage [{self.shown}/3000]'}]
 
     def patches(self, parse):
         return [
-            patch.object(android_scan, 'capture_png', return_value=(b'png', (2340, 1080))),
-            patch.object(android_scan, '_scroll_thumb', return_value=android_scan.AUTOMATIC_PROFILE['topThumb']),
-            patch.object(android_scan, '_selected_cell', side_effect=lambda _: self.selected),
-            patch.object(android_scan, '_screen_signature', side_effect=lambda _: (next(self.signatures), None)),
+            patch.object(android_scan, 'capture_png', side_effect=self.capture),
+            patch.object(android_scan, '_scroll_thumb', side_effect=self.thumb),
+            patch.object(android_scan, '_selected_cell', side_effect=self.selected_cell),
+            patch.object(android_scan, '_screen_signature', side_effect=self.signature),
+            patch.object(android_scan, 'recognize', side_effect=self.recognize),
             patch.object(android_scan, 'tap', side_effect=self.tap),
             patch.object(android_scan, 'swipe', side_effect=self.swipe),
             patch.object(android_scan, 'parse_screenshot', side_effect=parse),
@@ -684,28 +758,189 @@ class FakePhone:
         ]
 
 
+# Thumb movements per row that each stay within the per-row tolerance of the
+# mean so far, yet put row 5 four pixels from where the whole travel says it
+# belongs (13 px per row).
+DRIFTING_MOVES = [15, 15, 14, 13, 12, 11, 11]
+
+# Phones that each fail exactly one coverage gate, with the storage count the
+# session was created with.
+GATE_FAILURES = {
+    # 24 discs read as 23 twice: the count and end-of-list scroll agree, but the
+    # cell after the 23rd disc holds the 24th.
+    'count misread inside the final row': ({'count': 24, 'shown': 23}, 23),
+    'second storage count read disagrees': ({'count': 24, 'shown': 25}, 24),
+    'second storage count read is unreadable': ({'count': 24, 'shown': '2?'}, 24),
+    # 28 discs read as 21 twice: a fourth row exists beyond the expected end.
+    'list scrolls past the expected end': ({'count': 28, 'shown': 21}, 21),
+    'scroll skipped a row': ({'count': 45, 'jumps': {2: 2}}, 45),
+    'scrollbar changed size': ({'count': 45, 'resize_after': 2}, 45),
+    'rows too close for the scrollbar to resolve': ({'count': 45, 'length': 27, 'step': 5}, 45),
+    'scrollbar drifted across scrolls': ({'count': 70, 'length': 42, 'moves': DRIFTING_MOVES}, 70),
+    # A game that ignores swipes toward the first row looks settled mid-list.
+    'first row never reached': ({'count': 70, 'offset': 3, 'stuck': True}, 70),
+}
+
+
 class AndroidAutomaticScanTests(SessionTestCase):
-    def run_scan(self, phone, parse, expected=3):
+    def setUp(self):
+        super().setUp()
+        # A traversal saves its session after every capture; the storage tests
+        # cover durable writes, so these skip the disk flush.
+        flush = patch.object(import_builds, '_flush_to_disk')
+        flush.start()
+        self.addCleanup(flush.stop)
+
+    def run_scan(self, phone, parse=None, expected=3, current=None):
         session_id = self.save_session([], status='running', automatic=True, expectedCount=expected, progress=0)
+        if parse is None:
+            parsed = self.parsed()
+            parse = lambda *_: copy.deepcopy(parsed)  # noqa: E731
         patches = phone.patches(parse)
         for item in patches:
             item.start()
         try:
-            android_scan.run_automatic_scan(session_id, source(), HASH)
+            android_scan.run_automatic_scan(session_id, current or source(), HASH)
         finally:
             for item in patches:
                 item.stop()
         return self.load(session_id)
 
     def test_complete_traversal_is_verified(self):
-        phone = FakePhone(['one', 'two', 'three'])
-        session = self.run_scan(phone, lambda *_: self.parsed())
+        phone = FakePhone(3)
+        session = self.run_scan(phone)
         self.assertEqual(session['status'], 'reviewing')
         self.assertTrue(session['scope']['coverageVerified'])
-        self.assertEqual(len(phone.taps), 3)
+        # Three captures, then the empty cell after the last disc.
+        self.assertEqual(phone.taps, [(0, 0), (0, 1), (0, 2), (0, 3)])
+        self.assertEqual(
+            {key: value for key, value in session['traversal'].items() if key != 'scrollbar'},
+            {
+                'topVerified': True,
+                'rowContinuityVerified': True,
+                'endVerified': True,
+                'followingCellVerified': True,
+                'countVerified': True,
+                'storageCounts': [3, 3],
+            },
+        )
+
+    def test_scrollbar_calibration_follows_the_inventory_size(self):
+        # A small inventory has a long thumb and large steps, a large one the
+        # reverse; neither matches a fixed thumb position or step.
+        for length, step in ((60, 20), (39, 13), (27, 7)):
+            with self.subTest(length=length, step=step):
+                phone = FakePhone(45, offset=3, length=length, step=step)
+                session = self.run_scan(phone, expected=45)
+                self.assertTrue(session['scope']['coverageVerified'], session['message'])
+                self.assertEqual(len(session['items']), 45)
+                scrollbar = session['traversal']['scrollbar']
+                self.assertEqual(scrollbar['thumbLength'], length)
+                self.assertEqual(
+                    [position - scrollbar['positions'][0] for position in scrollbar['positions']],
+                    [row * step for row in range(5)],
+                )
+
+    def test_count_misread_inside_the_final_row_is_caught_by_the_following_cell(self):
+        phone, expected = GATE_FAILURES['count misread inside the final row']
+        phone = FakePhone(**phone)
+        session = self.run_scan(phone, expected=expected)
+        self.assertEqual(session['status'], 'reviewing')
+        self.assertFalse(session['scope']['coverageVerified'])
+        self.assertEqual(session['scope']['coverage'], 'partial')
+        self.assertEqual(len(session['items']), 23)
+        self.assertEqual(phone.taps[-1], (2, 2))
+        self.assertFalse(session['traversal']['followingCellVerified'])
+        self.assertTrue(session['traversal']['countVerified'])
+        self.assertIn('a disc follows the last of the 23 counted', session['message'])
+
+    def test_second_storage_count_read_must_agree(self):
+        for name, message in (
+            ('second storage count read disagrees', 'read 24 before traversal but 25 after it'),
+            ('second storage count read is unreadable', 'could not be read again after traversal'),
+        ):
+            with self.subTest(name):
+                phone, expected = GATE_FAILURES[name]
+                session = self.run_scan(FakePhone(**phone), expected=expected)
+                self.assertFalse(session['scope']['coverageVerified'])
+                self.assertFalse(session['traversal']['countVerified'])
+                self.assertTrue(session['traversal']['followingCellVerified'])
+                self.assertIn(message, session['message'])
+
+    def test_list_that_scrolls_past_the_expected_end_is_partial(self):
+        phone, expected = GATE_FAILURES['list scrolls past the expected end']
+        phone = FakePhone(**phone)
+        session = self.run_scan(phone, expected=expected)
+        self.assertFalse(session['scope']['coverageVerified'])
+        self.assertFalse(session['traversal']['endVerified'])
+        self.assertIn('one more scroll moved the list past the expected final row', session['message'])
+        self.assertIn('no longer selected in its cell', session['message'])
+        # The cell after the 21st disc is off-screen, so only the end-of-list
+        # scroll and the held selection can show the extra row.
+        self.assertEqual(len(phone.taps), 21)
+        self.assertIsNone(session['traversal']['followingCellVerified'])
+
+    def test_scroll_mismatch_stops_the_traversal(self):
+        for name, message, captured in (
+            ('scroll skipped a row', 'the scrollbar moved 26 px where one row is 13.0 px', 28),
+            ('scrollbar changed size', 'The scrollbar changed size during traversal', 28),
+            ('rows too close for the scrollbar to resolve', 'the first scroll moved the scrollbar 5 px', 21),
+            # Stuck at row 3, the list runs out a row early.
+            ('first row never reached', 'the scrollbar moved 0 px where one row is 13.0 px', 49),
+        ):
+            with self.subTest(name):
+                phone, expected = GATE_FAILURES[name]
+                phone = FakePhone(**phone)
+                session = self.run_scan(phone, expected=expected)
+                self.assertEqual(session['status'], 'failed')
+                self.assertFalse(session['scope']['coverageVerified'])
+                self.assertEqual(session['scope']['coverage'], 'partial')
+                self.assertIn(message, session['message'])
+                self.assertEqual(len(session['items']), captured)
+                # Nothing is tapped or scrolled after the mismatch.
+                self.assertEqual(phone.inputs[-1], ('swipe', 'forward'))
+
+    def test_scrollbar_drift_across_scrolls_is_partial(self):
+        phone, expected = GATE_FAILURES['scrollbar drifted across scrolls']
+        session = self.run_scan(FakePhone(**phone), expected=expected)
+        # Every single scroll passed, so traversal finished, but the positions
+        # do not fit the travel from the first row to the last.
+        self.assertEqual(session['status'], 'reviewing')
+        self.assertEqual(len(session['items']), 70)
+        self.assertFalse(session['scope']['coverageVerified'])
+        self.assertFalse(session['traversal']['rowContinuityVerified'])
+        self.assertTrue(session['traversal']['endVerified'])
+        self.assertIn('the scrollbar was 4 px from where row 5 belongs', session['message'])
+
+    def test_every_failed_coverage_gate_deletes_nothing_on_accept(self):
+        unobserved = copy.deepcopy(disc())
+        unobserved['position'] = 4
+
+        def accept(phone, expected):
+            current = source()
+            current['discInventory'] = {'version': 1, 'items': [record('b' * 32, unobserved)]}
+            session = self.run_scan(phone, expected=expected, current=current)
+            return session, android_scan.accept_session('a' * 32, current, HASH, keep)
+
+        # The same setup with every gate passing does replace the unobserved record.
+        session, result = accept(FakePhone(24), 24)
+        self.assertTrue(session['scope']['coverageVerified'])
+        self.assertEqual(result['removed'], 1)
+
+        for name, (phone, expected) in GATE_FAILURES.items():
+            with self.subTest(name):
+                session, result = accept(FakePhone(**phone), expected)
+                self.assertEqual(session['scope']['coverage'], 'partial')
+                self.assertFalse(session['scope']['coverageVerified'])
+                self.assertEqual(result['removed'], 0)
+                inventory = result['snapshot']['discInventory']
+                self.assertIn('b' * 32, {item['physicalId'] for item in inventory['items']})
+                self.assertEqual(len(inventory['items']), len(session['items']) + 1)
+                self.assertEqual(inventory['lastScan']['coverage'], 'partial')
+                self.assertFalse(inventory['lastScan']['coverageVerified'])
 
     def test_cancel_during_ocr_stops_the_worker_and_is_kept(self):
-        phone = FakePhone(['one', 'two', 'three'])
+        phone = FakePhone(3)
 
         def ocr_while_cancelling(*_):
             worker = threading.Thread(target=android_scan.cancel_session, args=('a' * 32,))
@@ -718,11 +953,12 @@ class AndroidAutomaticScanTests(SessionTestCase):
         self.assertEqual(session['status'], 'cancelled')
         self.assertFalse(session['scope']['coverageVerified'])
         self.assertEqual(session['items'], [])
+        # No tap or scroll follows the first tap.
+        self.assertEqual(phone.inputs[-1], ('tap', 0, 0))
         self.assertEqual(len(phone.taps), 1)
-        self.assertEqual(phone.swipes, [])
 
     def test_cancel_between_items_stops_before_the_next_tap(self):
-        phone = FakePhone(['one', 'two', 'three'])
+        phone = FakePhone(3)
         progress = android_scan._automatic_progress
 
         def progress_then_cancel(session_id, message):
@@ -732,14 +968,14 @@ class AndroidAutomaticScanTests(SessionTestCase):
             worker.join(5)
 
         with patch.object(android_scan, '_automatic_progress', side_effect=progress_then_cancel):
-            session = self.run_scan(phone, lambda *_: self.parsed())
+            session = self.run_scan(phone)
         self.assertEqual(session['status'], 'cancelled')
         self.assertEqual(len(session['items']), 1)
         self.assertEqual(len(phone.taps), 1)
 
     def test_pixel_identical_panel_fails_validation(self):
-        phone = FakePhone(['one', 'one'])
-        session = self.run_scan(phone, lambda *_: self.parsed(), expected=2)
+        phone = FakePhone(2, panels=['one', 'one'])
+        session = self.run_scan(phone, expected=2)
         self.assertEqual(session['status'], 'reviewing')
         self.assertFalse(session['scope']['coverageVerified'])
         duplicate = session['items'][1]

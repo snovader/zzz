@@ -45,9 +45,14 @@ AUTOMATIC_PROFILE = {
     'columns': (385, 558, 730, 903, 1075, 1248, 1421),
     'rows': (330, 550, 770),
     'scroll': ((900, 760), (900, 600), 1000),
-    'topThumb': 306,
-    'thumbStep': 13,
 }
+# The scrollbar thumb's length and per-row step depend on the inventory size,
+# so neither is part of the profile; both are measured during each traversal.
+# Thumb positions within THUMB_NOISE pixels count as unmoved, and one row must
+# move the thumb at least three times that far so a skipped or repeated row
+# cannot hide inside the tolerance.
+THUMB_NOISE = 2
+MIN_THUMB_STEP = 3 * THUMB_NOISE
 
 # Names, IDs, and simple two-piece properties from Enka.Network's versioned
 # ZZZ equipment metadata. Historical HoYoLAB imports override these entries
@@ -218,7 +223,8 @@ def _difference(first: Image.Image, second: Image.Image) -> float:
     return ImageStat.Stat(ImageChops.difference(first, second)).mean[0]
 
 
-def _scroll_thumb(data: bytes) -> float:
+def _scroll_thumb(data: bytes) -> tuple[int, int]:
+    """The first and last pixel rows of the inventory scrollbar's thumb."""
     with Image.open(BytesIO(data)) as source:
         image = source.convert('L')
     if image.size != AUTOMATIC_PROFILE['dimensions']:
@@ -237,7 +243,64 @@ def _scroll_thumb(data: bytes) -> float:
     candidates = [group for group in groups if len(group) >= 25]
     if len(candidates) != 1:
         raise AndroidScanError('The inventory scrollbar could not be located reliably.')
-    return (candidates[0][0] + candidates[0][-1]) / 2
+    return candidates[0][0], candidates[0][-1]
+
+
+def _thumb_tolerance(step: float) -> float:
+    return max(THUMB_NOISE, step / 4)
+
+
+def _thumb_position(data: bytes, length: int) -> float:
+    """The thumb's centre. Its length depends only on the inventory size, so it must not change."""
+    top, bottom = _scroll_thumb(data)
+    if abs(bottom - top + 1 - length) > THUMB_NOISE:
+        raise AndroidScanError(
+            'The scrollbar changed size during traversal, so the inventory may have changed; the scan remains partial.'
+        )
+    return (top + bottom) / 2
+
+
+def _row_scroll_failure(positions: list[float], length: int) -> str | None:
+    """Why the latest scroll did not move the thumb by exactly one row, if it did not.
+
+    `positions` holds the thumb's centre at the first row and after each scroll.
+    The first scroll calibrates the per-row step. Three rows are visible, so one
+    row moves the thumb at most a third of its length; a larger first move
+    skipped rows rather than calibrating anything. Every later scroll must match
+    the mean step so far.
+    """
+    scrolls = len(positions) - 1
+    movement = positions[-1] - positions[-2]
+    if scrolls == 1:
+        if MIN_THUMB_STEP <= movement <= length / 3 + THUMB_NOISE:
+            return None
+        return f'the first scroll moved the scrollbar {movement:g} px, which is not one row for its {length}-px thumb'
+    step = (positions[-2] - positions[0]) / (scrolls - 1)
+    if abs(movement - step) <= _thumb_tolerance(step):
+        return None
+    return f'the scrollbar moved {movement:g} px where one row is {step:.1f} px'
+
+
+def _thumb_drift(positions: list[float], length: int) -> str | None:
+    """Check every recorded thumb position against its row's place on the whole travel.
+
+    Once the end of the list is confirmed, the travel from the first row to the
+    last spans exactly the expected number of row scrolls, which fixes the step
+    independently of any single scroll. Scrolls that each pass the per-row check
+    can still add up to a skipped or repeated row; this catches that.
+    """
+    scrolls = len(positions) - 1
+    if not scrolls:
+        return None
+    travel = positions[-1] - positions[0]
+    step = travel / scrolls
+    if not MIN_THUMB_STEP <= step <= length / 3 + THUMB_NOISE:
+        return f'the scrollbar travelled {travel:g} px over {scrolls} row scrolls, which does not fit its {length}-px thumb'
+    for index, position in enumerate(positions[1:], start=1):
+        offset = position - positions[0] - index * step
+        if abs(offset) > _thumb_tolerance(step):
+            return f'the scrollbar was {abs(offset):.0f} px from where row {index + 3} belongs'
+    return None
 
 
 def _selected_cell(data: bytes) -> tuple[int, int] | None:
@@ -1037,6 +1100,14 @@ def _storage_count(observations: list[dict]) -> int | None:
     return None
 
 
+def _storage_count_in(data: bytes) -> int | None:
+    """OCR one inventory screenshot for its Drive Disc Storage count."""
+    with tempfile.NamedTemporaryFile(suffix='.png') as stream:
+        stream.write(data)
+        stream.flush()
+        return _storage_count(recognize(Path(stream.name)))
+
+
 def create_session(
     serial: str,
     scope: str,
@@ -1063,10 +1134,8 @@ def create_session(
         overview, dimensions = capture_png(serial)
         if dimensions != AUTOMATIC_PROFILE['dimensions']:
             raise AndroidScanError('Automatic traversal supports only the calibrated 2340×1080 layout.')
-        with tempfile.NamedTemporaryFile(suffix='.png') as stream:
-            stream.write(overview)
-            stream.flush()
-            expected_count = _storage_count(recognize(Path(stream.name)))
+        # The end of the traversal reads the count again from its final screen.
+        expected_count = _storage_count_in(overview)
         if expected_count is None or not 1 <= expected_count <= 3000:
             raise AndroidScanError('The Drive Disc Storage count could not be verified from the inventory screen.')
     session = {
@@ -1376,6 +1445,74 @@ def _automatic_swipe(session_id: str, serial: str, start, end, duration: int, di
     swipe(serial, start, end, duration, dimensions)
 
 
+def _return_to_first_row(session_id: str, serial: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Swipe toward the first row until two swipes in a row leave the thumb in place.
+
+    Where the thumb rests at the first row depends on its length, and so on the
+    inventory size; the first row is where the list refuses to move further. A
+    swipe the game ignored would look the same, so a false start is caught later
+    when the list runs out before the expected number of row scrolls.
+    """
+    data, dimensions = capture_png(serial)
+    span = _scroll_thumb(data)
+    settled = 0
+    # Each swipe moves about two rows: enough for every inventory whose
+    # scrollbar can still resolve single rows (MIN_THUMB_STEP).
+    for _ in range(60):
+        _automatic_swipe(session_id, serial, (900, 320), (900, 760), 1000, dimensions)
+        time.sleep(0.35)
+        data, dimensions = capture_png(serial)
+        following = _scroll_thumb(data)
+        movement = sum(following) / 2 - sum(span) / 2
+        if movement > THUMB_NOISE:
+            raise AndroidScanError('The inventory moved away from its first row.')
+        resized = abs((following[1] - following[0]) - (span[1] - span[0])) > THUMB_NOISE
+        settled = 0 if movement < -THUMB_NOISE or resized else settled + 1
+        span = following
+        if settled == 2:
+            return dimensions, span
+    raise AndroidScanError('The first inventory row could not be verified.')
+
+
+def _same_panel(first: bytes, second: bytes) -> bool:
+    return _difference(_screen_signature(first)[1], _screen_signature(second)[1]) <= 1.5
+
+
+def _end_cells(expected: int) -> tuple[tuple[int, int], tuple[int, int] | None]:
+    """The visible cell of the last counted disc, and of the cell after it when that is on screen."""
+    row, column = divmod(expected - 1, 7)
+    last = (min(row, 2), column)
+    if column < 6:
+        return last, (last[0], column + 1)
+    # A following row below the visible grid is covered by the end-of-list scroll.
+    return last, (last[0] + 1, 0) if last[0] < 2 else None
+
+
+def _following_cell_failure(
+    session_id: str, serial: str, expected: int, cell: tuple[int, int], last: tuple[int, int], last_data: bytes
+) -> str | None:
+    """Tap the cell after the last counted disc; it must select nothing new.
+
+    A storage count misread inside the final row (140 read as 139) passes the
+    count and end-of-list scroll gates, so this cell has to be shown empty: the
+    tap must leave the last disc selected and its detail panel unchanged.
+    """
+    dimensions = AUTOMATIC_PROFILE['dimensions']
+    _ensure_running(session_id)
+    tap(serial, AUTOMATIC_PROFILE['columns'][cell[1]], AUTOMATIC_PROFILE['rows'][cell[0]], dimensions)
+    frames = []
+    for _ in range(3):
+        time.sleep(0.18)
+        frames.append(capture_png(serial)[0])
+    if any(_selected_cell(frame) == cell for frame in frames):
+        return f'a disc follows the last of the {expected} counted, so the storage count was misread'
+    if _selected_cell(frames[-1]) != last or not _same_panel(frames[-1], last_data):
+        return (
+            'tapping the cell after the last counted disc changed the selection, so the end of the list is unconfirmed'
+        )
+    return None
+
+
 def _automatic_progress(session_id: str, message: str) -> None:
     with _session_lock(session_id):
         session = _load_session(session_id)
@@ -1407,20 +1544,9 @@ def run_automatic_scan(session_id: str, source: dict, source_hash: str | None = 
             raise AndroidScanError('The automatic Android scan is not active.')
         serial = session['serial']
         expected = session['expectedCount']
-        data, dimensions = capture_png(serial)
-        thumb = _scroll_thumb(data)
-        for _ in range(20):
-            if thumb <= AUTOMATIC_PROFILE['topThumb'] + 4:
-                break
-            _automatic_swipe(session_id, serial, (900, 320), (900, 760), 1000, dimensions)
-            time.sleep(0.35)
-            data, dimensions = capture_png(serial)
-            next_thumb = _scroll_thumb(data)
-            if next_thumb >= thumb - 2:
-                raise AndroidScanError('The inventory did not move toward its first row.')
-            thumb = next_thumb
-        if abs(thumb - AUTOMATIC_PROFILE['topThumb']) > 4:
-            raise AndroidScanError('The first inventory row could not be verified.')
+        dimensions, first = _return_to_first_row(session_id, serial)
+        length = first[1] - first[0] + 1
+        positions = [sum(first) / 2]
 
         total_rows = (expected + 6) // 7
         initial = min(expected, 21)
@@ -1428,55 +1554,98 @@ def run_automatic_scan(session_id: str, source: dict, source_hash: str | None = 
             row, column = divmod(index, 7)
             capture = _automatic_selected_capture(session_id, serial, row, column)
             _append_capture(session_id, source, source_hash, 'running', *capture)
+            last_data = capture[0]
             _automatic_progress(session_id, f'Captured {index + 1} of {expected}; coverage is not yet verified.')
 
         captured = initial
         for scroll_index in range(max(0, total_rows - 3)):
-            before = thumb
             start, end, duration = AUTOMATIC_PROFILE['scroll']
             _automatic_swipe(session_id, serial, start, end, duration, dimensions)
             time.sleep(0.35)
             data, dimensions = capture_png(serial)
-            thumb = _scroll_thumb(data)
-            movement = thumb - before
-            if not 8 <= movement <= 18:
-                raise AndroidScanError(f'Row continuity failed after {captured} captures; the scan remains partial.')
+            positions.append(_thumb_position(data, length))
+            failure = _row_scroll_failure(positions, length)
+            if failure:
+                raise AndroidScanError(
+                    f'Row continuity failed after {captured} captures: {failure}. The scan remains partial.'
+                )
             remaining = min(7, expected - captured)
             for column in range(remaining):
                 capture = _automatic_selected_capture(session_id, serial, 2, column)
                 _append_capture(session_id, source, source_hash, 'running', *capture)
+                last_data = capture[0]
                 captured += 1
                 _automatic_progress(
                     session_id,
                     f'Captured {captured} of {expected}; verified row {scroll_index + 4} of {total_rows}.',
                 )
 
+        # End-of-list gates. Each failure is recorded and leaves the scan
+        # partial; the phone is only touched again while the end still holds.
+        failures = []
         start, end, duration = AUTOMATIC_PROFILE['scroll']
         _automatic_swipe(session_id, serial, start, end, duration, dimensions)
         time.sleep(0.35)
         final_data, _ = capture_png(serial)
-        final_thumb = _scroll_thumb(final_data)
+        last, following = _end_cells(expected)
+        end_verified = abs(_thumb_position(final_data, length) - positions[-1]) <= THUMB_NOISE
+        if not end_verified:
+            failures.append('one more scroll moved the list past the expected final row')
+        # The scrollbar alone cannot see a one-row move once rows are only a
+        # few pixels apart, but the selection border moves with its disc.
+        held = _selected_cell(final_data) == last and _same_panel(final_data, last_data)
+        if not held:
+            failures.append('the last counted disc was no longer selected in its cell after one more scroll')
+        following_verified = None
+        if following and end_verified and held:
+            following_failure = _following_cell_failure(session_id, serial, expected, following, last, final_data)
+            following_verified = following_failure is None
+            if following_failure:
+                failures.append(following_failure)
+        drift = _thumb_drift(positions, length)
+        if drift:
+            failures.append(drift)
+        try:
+            recount = _storage_count_in(final_data)
+        except AndroidScanError:
+            recount = None
+        if recount != expected:
+            failures.append(
+                f'the storage count read {expected} before traversal but {recount} after it'
+                if recount is not None
+                else 'the storage count could not be read again after traversal'
+            )
+
         with _session_lock(session_id):
             session = _ensure_running(session_id)
-            valid = len(session['items']) == expected and all(
-                item.get('disc') is not None and not item.get('issues') for item in session['items']
-            )
-            end_verified = abs(final_thumb - thumb) <= 2
+            items = session['items']
+            invalid = sum(item.get('disc') is None or bool(item.get('issues')) for item in items)
+            if invalid:
+                failures.insert(0, f'{invalid} capture{"" if invalid == 1 else "s"} failed validation')
+            if len(items) != expected:
+                failures.insert(0, f'{len(items)} of {expected} discs were captured')
+            verified = not failures
             session['traversal'] = {
                 'topVerified': True,
-                'rowContinuityVerified': True,
-                'endVerified': end_verified,
-                'countVerified': len(session['items']) == expected,
+                'rowContinuityVerified': drift is None,
+                'endVerified': end_verified and held,
+                'followingCellVerified': following_verified,
+                'countVerified': len(items) == expected and recount == expected,
+                'storageCounts': [expected, recount],
+                # Recorded so the scrollbar can be checked against a real phone.
+                'scrollbar': {'thumbLength': length, 'positions': positions},
             }
             session['status'] = 'reviewing'
-            session['scope']['coverage'] = 'complete' if valid and end_verified else 'partial'
-            session['scope']['coverageVerified'] = bool(valid and end_verified)
-            session['progress'] = len(session['items'])
+            session['scope']['coverage'] = 'complete' if verified else 'partial'
+            session['scope']['coverageVerified'] = verified
+            session['progress'] = len(items)
             session['updatedAt'] = now()
             session['message'] = (
-                f'Captured and validated all {expected} discs; first row, row continuity, and final row are verified.'
-                if valid and end_verified
-                else f'Traversal reached {len(session["items"])} captures, but validation or the final-row gate failed. Treat this scan as partial.'
+                f'Captured and validated all {expected} discs; the first row, every row, the end of the list, '
+                'and a second storage count read are verified.'
+                if verified
+                else f'Traversal reached {len(items)} captures, but {"; ".join(failures)}. '
+                'Treat this scan as partial; it cannot remove existing inventory.'
             )
             _save_session(session)
     except ScanStopped:
