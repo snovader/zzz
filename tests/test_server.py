@@ -147,23 +147,95 @@ class LocalApiTests(unittest.TestCase):
             self.request('POST', '/api/android/shell', headers, json.dumps({'command': 'anything'}))[0],
             404,
         )
-        with tempfile.TemporaryDirectory() as directory, patch.object(server, 'ROOT', Path(directory)):
-            data = Path(directory) / 'data'
-            data.mkdir()
-            (data / 'latest.json').write_text(json.dumps({'uid': '1'}))
-            session = {
-                'id': 'a' * 32,
-                'items': [],
-                'scope': {'mode': 'manual-selection'},
-            }
-            with patch.object(server.android_scan, 'create_session', return_value=session) as create:
-                response = self.request(
-                    'POST',
-                    '/api/android/sessions',
-                    headers,
-                    json.dumps({'serial': 'device', 'scope': 'all', 'filters': 'S rank'}),
-                )
-            self.assertEqual(response, (201, session))
-            create.assert_called_once_with(
-                'device', 'all', 'S rank', {'uid': '1'}, 'manual-selection',
+        exported = {'payload': json.dumps({'uid': '1'}), 'hash': 'h' * 64}
+        session = {
+            'id': 'a' * 32,
+            'items': [],
+            'scope': {'mode': 'manual-selection'},
+        }
+        with patch.object(server.storage, 'export_snapshot', return_value=exported), \
+                patch.object(server.android_scan, 'create_session', return_value=session) as create:
+            response = self.request(
+                'POST',
+                '/api/android/sessions',
+                headers,
+                json.dumps({'serial': 'device', 'scope': 'all', 'filters': 'S rank'}),
             )
+        self.assertEqual(response, (201, session))
+        create.assert_called_once_with(
+            'device', 'all', 'S rank', {'uid': '1'}, 'manual-selection', source_hash='h' * 64,
+        )
+
+    def test_android_status_failures_are_reported_without_details(self):
+        with patch.object(server.android_scan, 'scanner_status',
+                          side_effect=server.android_scan.AndroidScanError('The Android device did not respond in time.')):
+            self.assertEqual(
+                self.request('GET', '/api/android/status'),
+                (503, {'error': 'The Android device did not respond in time.'}),
+            )
+        with patch.object(server.android_scan, 'scanner_status', side_effect=OSError('private-test-value')):
+            status, body = self.request('GET', '/api/android/status')
+        self.assertEqual(status, 500)
+        self.assertNotIn('private-test-value', json.dumps(body))
+
+    def test_android_accept_checks_import_and_builds_in_one_lock_hold(self):
+        headers = {'Origin': 'http://127.0.0.1:5173', 'X-Import-Token': server.TOKEN}
+        path = f'/api/android/sessions/{"a" * 32}/accept'
+        exported = {'payload': json.dumps({'uid': '1'}), 'hash': 'h' * 64}
+
+        def accept(session_id, source, source_hash, commit):
+            self.assertTrue(server.LOCK.locked())
+            self.assertFalse(server.STATE['running'])
+            return {'session': {'id': session_id, 'status': 'accepted'}}
+
+        with patch.object(server.storage, 'export_snapshot', return_value=exported), \
+                patch.object(server.android_scan, 'accept_session', side_effect=accept) as accepted:
+            with patch.dict(server.STATE, running=True):
+                self.assertEqual(self.request('POST', path, headers, '{}')[0], 409)
+            accepted.assert_not_called()
+            # The client no longer supplies the hash; a stale value is ignored.
+            self.assertEqual(
+                self.request('POST', path, headers, json.dumps({'expectedHash': 'stale'})),
+                (200, {'id': 'a' * 32, 'status': 'accepted'}),
+            )
+        accepted.assert_called_once_with('a' * 32, {'uid': '1'}, 'h' * 64, server.commit_scan)
+
+    def test_android_accept_writes_validated_builds_before_ending_the_scan(self):
+        import test_android_scan
+        import test_storage
+        headers = {'Origin': 'http://127.0.0.1:5173', 'X-Import-Token': server.TOKEN}
+        path = f'/api/android/sessions/{"a" * 32}/accept'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'data').mkdir()
+            (root / '.env').write_text('ZZZ_UID=123\n')
+            latest = root / 'data/latest.json'
+            latest.write_text(json.dumps(test_storage.fixture()))
+            invalid = test_android_scan.disc()
+            invalid['icon'] = None
+            session = {
+                'version': 1, 'id': 'a' * 32, 'uid': '123', 'createdAt': test_android_scan.STAMP,
+                'updatedAt': test_android_scan.STAMP, 'status': 'reviewing', 'serial': 'test',
+                'device': {'model': 'Fixture'}, 'message': '',
+                'scope': {'requested': 'all', 'filters': 'None recorded', 'mode': 'manual-selection',
+                          'coverage': 'partial', 'coverageVerified': False},
+                'items': [test_android_scan.staged_item('1' * 16, invalid)],
+            }
+            with patch.object(server, 'ROOT', root), patch.object(server.storage, 'ROOT', root), \
+                    patch.object(server.android_scan, 'SCAN_ROOT', root / 'data/android-scans'):
+                server.android_scan._save_session(session)
+                before = latest.read_text()
+                self.assertEqual(
+                    self.request('POST', path, headers, '{}'),
+                    (422, {'error': 'The scanned inventory contains an invalid Drive Disc.'}),
+                )
+                self.assertEqual(latest.read_text(), before)
+                self.assertEqual(server.android_scan._load_session('a' * 32)['status'], 'reviewing')
+
+                session['items'] = [test_android_scan.staged_item('1' * 16, test_android_scan.disc())]
+                server.android_scan._save_session(session)
+                status, body = self.request('POST', path, headers, '{}')
+                self.assertEqual((status, body['status']), (200, 'accepted'))
+                stored = json.loads(latest.read_text())
+                self.assertEqual(len(stored['discInventory']['items']), 1)
+                self.assertEqual(stored['summary']['scannedDiscs'], 1)

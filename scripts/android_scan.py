@@ -21,6 +21,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 import uuid
@@ -87,6 +88,30 @@ KNOWN_SETS = {
 
 class AndroidScanError(ValueError):
     pass
+
+
+class ScanStopped(AndroidScanError):
+    """The session left the state a worker or capture was started for."""
+
+
+# Every load→modify→save of a session.json happens under its session lock, and
+# long work such as OCR or phone input happens outside it. Terminal states
+# (cancelled, accepted) are re-checked under the lock and never overwritten.
+_LOCKS_GUARD = threading.Lock()
+_SESSION_LOCKS: dict[str, threading.RLock] = {}
+_CANCEL_EVENTS: dict[str, threading.Event] = {}
+TERMINAL_STATUSES = {'cancelled', 'accepted'}
+
+
+def _session_lock(session_id: str) -> threading.RLock:
+    _session_path(session_id)
+    with _LOCKS_GUARD:
+        return _SESSION_LOCKS.setdefault(session_id, threading.RLock())
+
+
+def _cancel_event(session_id: str) -> threading.Event:
+    with _LOCKS_GUARD:
+        return _CANCEL_EVENTS.setdefault(session_id, threading.Event())
 
 
 def now() -> str:
@@ -468,6 +493,10 @@ MAIN_START_STEP = {
     },
 }
 
+RANK_MAX_LEVEL = {'S': 15, 'A': 12, 'B': 9}
+# One roll at creation plus every +3 upgrade landing on the same substat.
+RANK_ROLL_CAP = {rank: 1 + level // 3 for rank, level in RANK_MAX_LEVEL.items()}
+
 SLOT_MAINS = {
     1: {11103}, 2: {12103}, 3: {13103},
     4: {11102, 12102, 13102, 20103, 21103, 31203},
@@ -740,14 +769,18 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
         issues.append('The enhancement level could not be read or inferred from the main stat.')
     if rarity is None:
         issues.append('The rarity could not be read or inferred from the stat progression.')
-    elif maximum is not None and maximum != {'S': 15, 'A': 12, 'B': 9}[rarity]:
+    elif maximum is not None and maximum != RANK_MAX_LEVEL[rarity]:
         issues.append('The rarity and maximum enhancement level disagree.')
+    elif level is not None and level > RANK_MAX_LEVEL[rarity]:
+        issues.append(f'+{level} exceeds the {rarity}-rank maximum of +{RANK_MAX_LEVEL[rarity]}.')
     if main is None:
         issues.append('The main stat and value could not be read.')
     if len(properties) < 3:
         issues.append('Fewer than three substats were read.')
-    if level is not None and level >= 12 and len(properties) != 4:
-        issues.append('A high-level disc must show four substats.')
+    elif level is not None and level >= 3 and len(properties) != 4:
+        # A three-substat disc gains its fourth substat at +3, so a missing
+        # substat (for example, a value whose '%' was not read) cannot pass.
+        issues.append('A disc at +3 or higher must show four substats.')
     if slot and main and main['type'] not in SLOT_MAINS[slot]:
         issues.append('The main stat is impossible for this slot.')
     if main and any(stat['type'] == main['type'] for stat in properties):
@@ -763,7 +796,8 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
         for stat in properties:
             unit = SUBSTAT_UNITS.get(rarity, {}).get(stat['type'])
             rolls = round(stat['_number'] / unit) if unit else 0
-            if not unit or not 1 <= rolls <= 6 or not _near(stat['_number'], unit * rolls, stat['value'].endswith('%')):
+            if (not unit or not 1 <= rolls <= RANK_ROLL_CAP[rarity] or
+                    not _near(stat['_number'], unit * rolls, stat['value'].endswith('%'))):
                 issues.append(f'{stat["name"]} has an impossible substat value for {rarity}-rank.')
             else:
                 stat['rolls'] = rolls
@@ -774,6 +808,18 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
                             f'{stat["name"]} value disagrees with its observed +{upgrades} upgrade marker.'
                         )
                     stat['upgrades'] = upgrades
+    if level is not None and 0 <= level <= 15 and len(properties) >= 3 and all('rolls' in stat for stat in properties):
+        upgrades = level // 3
+        total = sum(stat['rolls'] for stat in properties)
+        # Discs start with four substats, or three plus a fourth added by the
+        # first upgrade; every other upgrade adds one roll to an existing one.
+        allowed = {3} if len(properties) == 3 else {4 + upgrades, *((3 + upgrades,) if upgrades else ())}
+        if total not in allowed:
+            expected = ' or '.join(str(value) for value in sorted(allowed))
+            issues.append(f'The substats show {total} rolls, but a +{level} disc has {expected}.')
+        for stat in properties:
+            if stat['rolls'] > 1 + upgrades:
+                issues.append(f'{stat["name"]} shows more rolls than a +{level} disc allows.')
 
     confidences = [float(item.get('confidence', 0)) for item in observations if isinstance(item.get('confidence'), (int, float))]
     confidence = sum(confidences) / len(confidences) if confidences else 0
@@ -848,6 +894,9 @@ def _load_session(session_id: str) -> dict:
 
 def _save_session(session: dict) -> None:
     path = _session_path(session['id'])
+    for directory in (SCAN_ROOT, path.parent):
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        directory.chmod(0o700)
     write_snapshot(path, json.dumps(session, ensure_ascii=False, indent=2) + '\n')
 
 
@@ -892,7 +941,10 @@ def _storage_count(observations: list[dict]) -> int | None:
     return None
 
 
-def create_session(serial: str, scope: str, filters: str, source: dict, mode: str = 'manual-selection') -> dict:
+def create_session(
+    serial: str, scope: str, filters: str, source: dict, mode: str = 'manual-selection',
+    source_hash: str | None = None,
+) -> dict:
     if scope not in {'all', 'filtered'}:
         raise AndroidScanError('Choose all visible inventory or a filtered scan scope.')
     if mode not in {'manual-selection', 'automatic-2340x1080'}:
@@ -924,6 +976,9 @@ def create_session(serial: str, scope: str, filters: str, source: dict, mode: st
         'createdAt': now(),
         'updatedAt': now(),
         'status': 'running' if automatic else 'capturing',
+        # The export hash of the builds this scan is reconciled against; each
+        # capture records its own, and accept re-matches any that are stale.
+        'sourceHash': source_hash,
         'serial': serial,
         'device': {'model': device['model']},
         'scope': {
@@ -949,12 +1004,55 @@ def create_session(serial: str, scope: str, filters: str, source: dict, mode: st
     return public_session(session)
 
 
+def _substat_rolls(stat: dict, rarity: str) -> float | None:
+    if type(stat.get('rolls')) is int:
+        return stat['rolls']
+    unit = SUBSTAT_UNITS.get(rarity, {}).get(stat.get('type'))
+    try:
+        return float(str(stat['value']).rstrip('%')) / unit if unit else None
+    except (KeyError, ValueError):
+        return None
+
+
+def _physical_kind(disc: dict) -> tuple:
+    """Set, slot, and rarity never change after a disc drops."""
+    return disc['set_effect']['name'], disc['position'], disc['rarity']
+
+
+def _earlier_state(previous: dict, current: dict) -> bool:
+    """Whether `previous` could be `current` before more enhancement levels."""
+    if (previous['level'] > current['level'] or
+            [stat['type'] for stat in previous['main_properties']] !=
+            [stat['type'] for stat in current['main_properties']]):
+        return False
+    later = {stat['type']: stat for stat in current['properties']}
+    for stat in previous['properties']:
+        match = later.get(stat['type'])
+        if match is None:
+            return False
+        before = _substat_rolls(stat, previous['rarity'])
+        after = _substat_rolls(match, current['rarity'])
+        if before is None or after is None or after + 1e-6 < before:
+            return False
+    return True
+
+
 def _reconciliation(parsed: dict, source: dict) -> dict:
     if not parsed['disc']:
         return {'reviewRequired': False, 'existingCandidates': [], 'equippedCandidates': [], 'decision': 'exclude'}
     fingerprint = disc_fingerprint(parsed['disc'])
     inventory = source.get('discInventory', {}).get('items', [])
-    existing = [item['physicalId'] for item in inventory if disc_fingerprint(item['disc']) == fingerprint]
+    exact = []
+    related = []
+    for item in inventory:
+        if disc_fingerprint(item['disc']) == fingerprint:
+            exact.append(item['physicalId'])
+        elif _physical_kind(item['disc']) == _physical_kind(parsed['disc']) and (
+                item.get('needsReview') or _earlier_state(item['disc'], parsed['disc'])):
+            # Upgraded discs and records withheld for review can be updated in
+            # place, but only after the user picks the physical identity.
+            related.append(item['physicalId'])
+    existing = exact + related
     _, equipped = _catalog(source)
     matches = [
         {'agentId': item['agentId'], 'agentName': item['agentName'], 'slot': item['disc']['position']}
@@ -965,10 +1063,10 @@ def _reconciliation(parsed: dict, source: dict) -> dict:
         owned = [item for item in matches if item['agentId'] == owner['agentId']]
         if owned:
             matches = owned
-    if len(existing) <= 1 and len(matches) <= 1:
+    if len(exact) <= 1 and (exact or not related) and len(matches) <= 1:
         parts = []
-        if existing:
-            parts.extend(('existing', existing[0]))
+        if exact:
+            parts.extend(('existing', exact[0]))
         if matches:
             parts.extend(('equipped', str(matches[0]['agentId']), str(matches[0]['slot'])))
         decision = ':'.join(parts) if parts else 'new'
@@ -985,12 +1083,67 @@ def _reconciliation(parsed: dict, source: dict) -> dict:
     }
 
 
+def _decision_targets(decision: str | None) -> set[tuple[str, ...]]:
+    """The physical record and equipped slot a decision claims, if any."""
+    parts = (decision or '').split(':')
+    targets = set()
+    if parts[0] == 'existing' and len(parts) >= 2:
+        targets.add(('existing', parts[1]))
+        parts = parts[2:]
+    if parts[0:1] == ['equipped'] and len(parts) == 3:
+        targets.add(('equipped', parts[1], parts[2]))
+    return targets
+
+
+def _flag_conflicts(items: list[dict]) -> None:
+    """Send automatic decisions that claim the same record or slot to review.
+
+    Two identical-stat copies, one equipped and one in storage, both match the
+    equipped observation; only the user can say which capture is which.
+    """
+    claims: dict[tuple[str, ...], list[dict]] = {}
+    for item in items:
+        if item.get('included') and not item['reconciliation'].get('reviewRequired'):
+            for target in _decision_targets(item['reconciliation'].get('decision')):
+                claims.setdefault(target, []).append(item)
+    for claimants in claims.values():
+        if len(claimants) < 2:
+            continue
+        for item in claimants:
+            if not item['reconciliation'].get('reviewed'):
+                item['reconciliation']['reviewRequired'] = True
+                item['reconciliation']['decision'] = None
+
+
+def _refresh_reconciliation(session: dict, source: dict, source_hash: str) -> bool:
+    """Re-match captures made against an older snapshot; True when any changed."""
+    changed = False
+    for item in session['items']:
+        if item.get('sourceHash') == source_hash:
+            continue
+        item['sourceHash'] = source_hash
+        if not item.get('disc'):
+            continue
+        previous = item['reconciliation']
+        current = _reconciliation({'disc': item['disc'], 'equippedOwner': item.get('equippedOwner')}, source)
+        if (previous.get('existingCandidates'), previous.get('equippedCandidates')) == (
+                current['existingCandidates'], current['equippedCandidates']):
+            continue
+        changed = True
+        if not item.get('included'):
+            current.update(reviewRequired=False, decision='exclude')
+        item['reconciliation'] = current
+    if changed:
+        _flag_conflicts(session['items'])
+    return changed
+
+
 def _append_capture(
-    session_id: str, source: dict, data: bytes, dimensions: tuple[int, int], signature: str,
+    session_id: str, source: dict, source_hash: str | None, expected_status: str,
+    data: bytes, dimensions: tuple[int, int], signature: str,
 ) -> dict:
-    session = _load_session(session_id)
-    if session['status'] not in {'capturing', 'running'}:
-        raise AndroidScanError('This Android scan is no longer accepting captures.')
+    if _load_session(session_id)['status'] != expected_status or _cancel_event(session_id).is_set():
+        raise ScanStopped('This Android scan is no longer accepting captures.')
     capture_id = uuid.uuid4().hex[:16]
     directory = _session_path(session_id).parent / 'captures'
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -998,64 +1151,100 @@ def _append_capture(
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
+    # OCR runs without the session lock so cancel, review, and accept stay
+    # responsive; the session is reloaded and re-checked before saving.
     parsed = parse_screenshot(path, source)
-    duplicate_capture = next((item for item in session['items'] if item.get('screenSignature') == signature), None)
-    if duplicate_capture:
-        parsed['warnings'].append('This detail panel is pixel-identical to an earlier capture; confirm it is a distinct disc.')
-    item = {
-        'id': capture_id,
-        'capturedAt': now(),
-        'dimensions': {'width': dimensions[0], 'height': dimensions[1]},
-        'screenSignature': signature,
-        **parsed,
-        'reconciliation': _reconciliation(parsed, source),
-        'included': parsed['disc'] is not None,
-    }
-    session['items'].append(item)
-    session['updatedAt'] = now()
-    session['message'] = 'Capture saved locally. Select the next disc on the phone or review and accept this partial scan.'
-    _save_session(session)
-    return public_session(session)
+    reconciliation = _reconciliation(parsed, source)
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] != expected_status or _cancel_event(session_id).is_set():
+            path.unlink(missing_ok=True)
+            raise ScanStopped('This Android scan is no longer accepting captures.')
+        if any(item.get('screenSignature') == signature for item in session['items']):
+            if session['scope']['mode'] == 'automatic-2340x1080':
+                # Traversal taps a different cell every time, so an unchanged
+                # panel means the selection did not move.
+                parsed['issues'].append(
+                    'This detail panel is pixel-identical to an earlier capture, so the selection may not have moved.'
+                )
+            else:
+                parsed['warnings'].append(
+                    'This detail panel is pixel-identical to an earlier capture; confirm it is a distinct disc.'
+                )
+        if parsed['issues']:
+            reconciliation.update(reviewRequired=False, decision='exclude')
+        item = {
+            'id': capture_id,
+            'capturedAt': now(),
+            'dimensions': {'width': dimensions[0], 'height': dimensions[1]},
+            'screenSignature': signature,
+            'sourceHash': source_hash,
+            **parsed,
+            'reconciliation': reconciliation,
+            'included': parsed['disc'] is not None and not parsed['issues'],
+        }
+        session['items'].append(item)
+        _flag_conflicts(session['items'])
+        session['updatedAt'] = now()
+        if expected_status == 'capturing':
+            session['message'] = 'Capture saved locally. Select the next disc on the phone or review and accept this partial scan.'
+        _save_session(session)
+        return public_session(session)
 
 
-def capture_item(session_id: str, source: dict) -> dict:
+def capture_item(session_id: str, source: dict, source_hash: str | None = None) -> dict:
     session = _load_session(session_id)
     if session['status'] != 'capturing' or session['scope']['mode'] != 'manual-selection':
         raise AndroidScanError('This Android scan is not accepting manual captures.')
     if str(source['uid']) != session['uid']:
         raise AndroidScanError('The active ZZZ account changed during the Android scan.')
     data, dimensions, signature = stable_capture(session['serial'])
-    return _append_capture(session_id, source, data, dimensions, signature)
+    return _append_capture(session_id, source, source_hash, 'capturing', data, dimensions, signature)
 
 
-def review_item(session_id: str, capture_id: str, decision: str, source: dict) -> dict:
+def review_item(session_id: str, capture_id: str, decision: str) -> dict:
     if not CAPTURE_PATTERN.fullmatch(capture_id):
         raise AndroidScanError('Invalid Android capture.')
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] in TERMINAL_STATUSES:
+            raise AndroidScanError('This Android scan has already ended.')
+        item = next((value for value in session['items'] if value['id'] == capture_id), None)
+        if not item:
+            raise AndroidScanError('The Android capture is no longer available.')
+        reconciliation = item['reconciliation']
+        allowed = {'new', 'exclude'}
+        allowed.update(f'existing:{value}' for value in reconciliation['existingCandidates'])
+        allowed.update(f'equipped:{value["agentId"]}:{value["slot"]}' for value in reconciliation['equippedCandidates'])
+        allowed.update(
+            f'existing:{physical}:equipped:{match["agentId"]}:{match["slot"]}'
+            for physical in reconciliation['existingCandidates']
+            for match in reconciliation['equippedCandidates']
+        )
+        if decision not in allowed:
+            raise AndroidScanError('Choose one of the reviewed reconciliation options.')
+        if decision != 'exclude' and (item['issues'] or not item['disc']):
+            raise AndroidScanError('A result with validation issues cannot be included. Select the disc again and recapture it.')
+        reconciliation['decision'] = decision
+        reconciliation['reviewRequired'] = False
+        reconciliation['reviewed'] = True
+        item['included'] = decision != 'exclude'
+        session['updatedAt'] = now()
+        _save_session(session)
+        return public_session(session)
+
+
+def _ensure_running(session_id: str) -> dict:
+    """Stop the worker before any further phone input once a scan has ended."""
     session = _load_session(session_id)
-    item = next((value for value in session['items'] if value['id'] == capture_id), None)
-    if not item:
-        raise AndroidScanError('The Android capture is no longer available.')
-    reconciliation = item['reconciliation']
-    allowed = {'new', 'exclude'}
-    allowed.update(f'existing:{value}' for value in reconciliation['existingCandidates'])
-    allowed.update(f'equipped:{value["agentId"]}:{value["slot"]}' for value in reconciliation['equippedCandidates'])
-    allowed.update(
-        f'existing:{physical}:equipped:{match["agentId"]}:{match["slot"]}'
-        for physical in reconciliation['existingCandidates']
-        for match in reconciliation['equippedCandidates']
-    )
-    if decision not in allowed:
-        raise AndroidScanError('Choose one of the reviewed reconciliation options.')
-    reconciliation['decision'] = decision
-    reconciliation['reviewRequired'] = False
-    item['included'] = decision != 'exclude'
-    session['updatedAt'] = now()
-    _save_session(session)
-    return public_session(session)
+    if _cancel_event(session_id).is_set() or session['status'] != 'running':
+        raise ScanStopped('The automatic Android scan is no longer running.')
+    return session
 
 
-def _automatic_selected_capture(serial: str, row: int, column: int) -> tuple[bytes, tuple[int, int], str]:
+def _automatic_selected_capture(session_id: str, serial: str, row: int, column: int) -> tuple[bytes, tuple[int, int], str]:
     dimensions = AUTOMATIC_PROFILE['dimensions']
+    _ensure_running(session_id)
     tap(serial, AUTOMATIC_PROFILE['columns'][column], AUTOMATIC_PROFILE['rows'][row], dimensions)
     for _ in range(3):
         time.sleep(0.18)
@@ -1066,21 +1255,39 @@ def _automatic_selected_capture(serial: str, row: int, column: int) -> tuple[byt
     raise AndroidScanError('The selected grid cell could not be confirmed; traversal stopped safely.')
 
 
-def _automatic_progress(session_id: str, message: str) -> dict:
-    session = _load_session(session_id)
-    if session['status'] == 'running':
-        session['progress'] = len(session['items'])
-        session['message'] = message
-        session['updatedAt'] = now()
-        _save_session(session)
-    return session
+def _automatic_swipe(session_id: str, serial: str, start, end, duration: int, dimensions: tuple[int, int]) -> None:
+    _ensure_running(session_id)
+    swipe(serial, start, end, duration, dimensions)
 
 
-def run_automatic_scan(session_id: str, source: dict) -> None:
+def _automatic_progress(session_id: str, message: str) -> None:
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] == 'running':
+            session['progress'] = len(session['items'])
+            session['message'] = message
+            session['updatedAt'] = now()
+            _save_session(session)
+
+
+def _automatic_failed(session_id: str, message: str) -> None:
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] == 'running':
+            session['status'] = 'failed'
+            session['scope']['coverage'] = 'partial'
+            session['scope']['coverageVerified'] = False
+            session['progress'] = len(session['items'])
+            session['message'] = message
+            session['updatedAt'] = now()
+            _save_session(session)
+
+
+def run_automatic_scan(session_id: str, source: dict, source_hash: str | None = None) -> None:
     """Traverse only the calibrated inventory grid; safe to run in a worker thread."""
     try:
-        session = _load_session(session_id)
-        if session['status'] != 'running' or session['scope']['mode'] != 'automatic-2340x1080':
+        session = _ensure_running(session_id)
+        if session['scope']['mode'] != 'automatic-2340x1080':
             raise AndroidScanError('The automatic Android scan is not active.')
         serial = session['serial']
         expected = session['expectedCount']
@@ -1089,7 +1296,7 @@ def run_automatic_scan(session_id: str, source: dict) -> None:
         for _ in range(20):
             if thumb <= AUTOMATIC_PROFILE['topThumb'] + 4:
                 break
-            swipe(serial, (900, 320), (900, 760), 1000, dimensions)
+            _automatic_swipe(session_id, serial, (900, 320), (900, 760), 1000, dimensions)
             time.sleep(0.35)
             data, dimensions = capture_png(serial)
             next_thumb = _scroll_thumb(data)
@@ -1102,22 +1309,16 @@ def run_automatic_scan(session_id: str, source: dict) -> None:
         total_rows = (expected + 6) // 7
         initial = min(expected, 21)
         for index in range(initial):
-            session = _load_session(session_id)
-            if session['status'] != 'running':
-                return
             row, column = divmod(index, 7)
-            capture = _automatic_selected_capture(serial, row, column)
-            _append_capture(session_id, source, *capture)
+            capture = _automatic_selected_capture(session_id, serial, row, column)
+            _append_capture(session_id, source, source_hash, 'running', *capture)
             _automatic_progress(session_id, f'Captured {index + 1} of {expected}; coverage is not yet verified.')
 
         captured = initial
         for scroll_index in range(max(0, total_rows - 3)):
-            session = _load_session(session_id)
-            if session['status'] != 'running':
-                return
             before = thumb
             start, end, duration = AUTOMATIC_PROFILE['scroll']
-            swipe(serial, start, end, duration, dimensions)
+            _automatic_swipe(session_id, serial, start, end, duration, dimensions)
             time.sleep(0.35)
             data, dimensions = capture_png(serial)
             thumb = _scroll_thumb(data)
@@ -1128,11 +1329,8 @@ def run_automatic_scan(session_id: str, source: dict) -> None:
                 )
             remaining = min(7, expected - captured)
             for column in range(remaining):
-                session = _load_session(session_id)
-                if session['status'] != 'running':
-                    return
-                capture = _automatic_selected_capture(serial, 2, column)
-                _append_capture(session_id, source, *capture)
+                capture = _automatic_selected_capture(session_id, serial, 2, column)
+                _append_capture(session_id, source, source_hash, 'running', *capture)
                 captured += 1
                 _automatic_progress(
                     session_id,
@@ -1140,65 +1338,54 @@ def run_automatic_scan(session_id: str, source: dict) -> None:
                 )
 
         start, end, duration = AUTOMATIC_PROFILE['scroll']
-        swipe(serial, start, end, duration, dimensions)
+        _automatic_swipe(session_id, serial, start, end, duration, dimensions)
         time.sleep(0.35)
         final_data, _ = capture_png(serial)
         final_thumb = _scroll_thumb(final_data)
-        session = _load_session(session_id)
-        if session['status'] != 'running':
-            return
-        valid = len(session['items']) == expected and all(
-            item.get('disc') is not None and not item.get('issues') for item in session['items']
-        )
-        end_verified = abs(final_thumb - thumb) <= 2
-        session['traversal'] = {
-            'topVerified': True,
-            'rowContinuityVerified': True,
-            'endVerified': end_verified,
-            'countVerified': len(session['items']) == expected,
-        }
-        session['status'] = 'reviewing'
-        session['scope']['coverage'] = 'complete' if valid and end_verified else 'partial'
-        session['scope']['coverageVerified'] = bool(valid and end_verified)
-        session['progress'] = len(session['items'])
-        session['updatedAt'] = now()
-        session['message'] = (
-            f'Captured and validated all {expected} discs; first row, row continuity, and final row are verified.'
-            if valid and end_verified else
-            f'Traversal reached {len(session["items"])} captures, but validation or the final-row gate failed. Treat this scan as partial.'
-        )
-        _save_session(session)
+        with _session_lock(session_id):
+            session = _ensure_running(session_id)
+            valid = len(session['items']) == expected and all(
+                item.get('disc') is not None and not item.get('issues') for item in session['items']
+            )
+            end_verified = abs(final_thumb - thumb) <= 2
+            session['traversal'] = {
+                'topVerified': True,
+                'rowContinuityVerified': True,
+                'endVerified': end_verified,
+                'countVerified': len(session['items']) == expected,
+            }
+            session['status'] = 'reviewing'
+            session['scope']['coverage'] = 'complete' if valid and end_verified else 'partial'
+            session['scope']['coverageVerified'] = bool(valid and end_verified)
+            session['progress'] = len(session['items'])
+            session['updatedAt'] = now()
+            session['message'] = (
+                f'Captured and validated all {expected} discs; first row, row continuity, and final row are verified.'
+                if valid and end_verified else
+                f'Traversal reached {len(session["items"])} captures, but validation or the final-row gate failed. Treat this scan as partial.'
+            )
+            _save_session(session)
+    except ScanStopped:
+        return
     except AndroidScanError as error:
-        session = _load_session(session_id)
-        if session['status'] == 'running':
-            session['status'] = 'failed'
-            session['scope']['coverage'] = 'partial'
-            session['scope']['coverageVerified'] = False
-            session['progress'] = len(session['items'])
-            session['message'] = str(error)
-            session['updatedAt'] = now()
-            _save_session(session)
+        _automatic_failed(session_id, str(error))
     except Exception:
-        session = _load_session(session_id)
-        if session['status'] == 'running':
-            session['status'] = 'failed'
-            session['scope']['coverage'] = 'partial'
-            session['scope']['coverageVerified'] = False
-            session['progress'] = len(session['items'])
-            session['message'] = 'Automatic traversal stopped unexpectedly; existing inventory is unchanged.'
-            session['updatedAt'] = now()
-            _save_session(session)
+        _automatic_failed(session_id, 'Automatic traversal stopped unexpectedly; existing inventory is unchanged.')
 
 
 def cancel_session(session_id: str) -> dict:
-    session = _load_session(session_id)
-    if session['status'] == 'accepted':
-        raise AndroidScanError('An accepted Android scan cannot be cancelled.')
-    session['status'] = 'cancelled'
-    session['updatedAt'] = now()
-    session['message'] = 'Scan cancelled. Its local screenshots remain available for review and were not added to inventory.'
-    _save_session(session)
-    return public_session(session)
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] == 'accepted':
+            raise AndroidScanError('An accepted Android scan cannot be cancelled.')
+        # Set while holding the lock so a worker never sees an uncancelled
+        # session after this returns.
+        _cancel_event(session_id).set()
+        session['status'] = 'cancelled'
+        session['updatedAt'] = now()
+        session['message'] = 'Scan cancelled. Its local screenshots remain available for review and were not added to inventory.'
+        _save_session(session)
+        return public_session(session)
 
 
 def _equipped_from_decision(item: dict) -> dict | None:
@@ -1210,82 +1397,144 @@ def _equipped_from_decision(item: dict) -> dict | None:
     return None
 
 
-def accept_session(session_id: str, source: dict) -> dict:
-    session = _load_session(session_id)
-    if session['status'] not in {'capturing', 'reviewing', 'failed'}:
-        raise AndroidScanError('This Android scan has already ended.')
-    selected = [item for item in session['items'] if item.get('included')]
-    if not selected:
-        raise AndroidScanError('Capture and include at least one validated Drive Disc before accepting the scan.')
-    for item in selected:
-        if item['issues'] or not item['disc']:
-            raise AndroidScanError('Exclude or recapture every result with validation issues before accepting.')
-        if item['reconciliation']['reviewRequired'] or not item['reconciliation']['decision']:
-            raise AndroidScanError('Resolve every ambiguous duplicate or equipped match before accepting.')
-    existing_decisions = [
-        item['reconciliation']['decision'].split(':')[1]
-        for item in selected if item['reconciliation']['decision'].startswith('existing:')
-    ]
-    if len(existing_decisions) != len(set(existing_decisions)):
-        raise AndroidScanError('Two captures cannot update the same physical Drive Disc.')
+def accept_session(session_id: str, source: dict, source_hash: str | None, commit) -> dict:
+    """Merge included captures into `source` and mark the session accepted.
 
-    inventory = source.get('discInventory') or {'version': 1, 'items': []}
-    inventory = json.loads(json.dumps(inventory))
-    by_id = {item['physicalId']: item for item in inventory['items']}
-    accepted_at = now()
-    added = updated = 0
-    for item in selected:
-        decision = item['reconciliation']['decision']
-        physical = None
-        if decision.startswith('existing:'):
-            physical = by_id.get(decision.split(':')[1])
+    `commit(snapshot)` must validate and persist the merged snapshot, returning
+    the stored version. It runs before the session is marked accepted, so a
+    rejected snapshot leaves the scan available to fix and accept again.
+    """
+    with _session_lock(session_id):
+        session = _load_session(session_id)
+        if session['status'] not in {'capturing', 'reviewing', 'failed'}:
+            raise AndroidScanError('This Android scan has already ended.')
+        if str(source['uid']) != session['uid']:
+            raise AndroidScanError('The active ZZZ account changed during the Android scan.')
+        if _refresh_reconciliation(session, source, source_hash):
+            session['updatedAt'] = now()
+            session['message'] = 'Builds changed during the scan. Review the updated matches, then accept again.'
+            _save_session(session)
+            raise AndroidScanError(session['message'])
+        selected = [item for item in session['items'] if item.get('included')]
+        if not selected:
+            raise AndroidScanError('Capture and include at least one validated Drive Disc before accepting the scan.')
+        for item in selected:
+            if item['issues'] or not item['disc']:
+                raise AndroidScanError('Exclude or recapture every result with validation issues before accepting.')
+            if item['reconciliation']['reviewRequired'] or not item['reconciliation']['decision']:
+                raise AndroidScanError('Resolve every ambiguous duplicate or equipped match before accepting.')
+        existing_decisions = [
+            item['reconciliation']['decision'].split(':')[1]
+            for item in selected if item['reconciliation']['decision'].startswith('existing:')
+        ]
+        if len(existing_decisions) != len(set(existing_decisions)):
+            raise AndroidScanError('Two captures cannot update the same physical Drive Disc.')
+
+        inventory = source.get('discInventory') or {'version': 1, 'items': []}
+        inventory = json.loads(json.dumps(inventory))
+        by_id = {item['physicalId']: item for item in inventory['items']}
+        observations = {
+            (item['agentId'], item['disc'].get('position')): item['disc'] for item in _catalog(source)[1]
+        }
+        accepted_at = now()
+        added = updated = 0
+        touched = set()
+        for item in selected:
+            decision = item['reconciliation']['decision']
+            physical = None
+            if decision.startswith('existing:'):
+                physical = by_id.get(decision.split(':')[1])
+                if physical is None:
+                    raise AndroidScanError('A reviewed inventory match no longer exists.')
+                updated += 1
             if physical is None:
-                raise AndroidScanError('A reviewed inventory match no longer exists.')
-            updated += 1
-        if physical is None:
-            physical_id = uuid.uuid4().hex
-            physical = {'physicalId': physical_id, 'firstSeenAt': accepted_at}
-            inventory['items'].append(physical)
-            by_id[physical_id] = physical
-            added += 1
-        equipped = _equipped_from_decision(item)
-        if equipped is None and decision.startswith('existing:'):
-            equipped = physical.get('equipped')
-        physical.update(
-            {
-                'disc': item['disc'],
-                'lastSeenAt': accepted_at,
-                'equipped': equipped,
-                'lockState': None,
-                'source': {
-                    'kind': 'android-ocr',
-                    'scanId': session_id,
-                    'captureId': item['id'],
-                    'confidence': item['confidence'],
-                    'observedRolls': item['observedRolls'],
-                },
-            }
-        )
-        physical.pop('needsReview', None)
-    if session['scope']['coverageVerified']:
-        inventory['items'] = [item for item in inventory['items'] if item.get('lastSeenAt') == accepted_at]
-    inventory['updatedAt'] = accepted_at
-    inventory['lastScan'] = {
-        'scanId': session_id,
-        'acceptedAt': accepted_at,
-        'mode': session['scope']['mode'],
-        'requestedScope': session['scope']['requested'],
-        'filters': session['scope']['filters'],
-        'coverage': session['scope']['coverage'],
-        'coverageVerified': session['scope']['coverageVerified'],
-        'acceptedItems': len(selected),
-    }
-    source['discInventory'] = inventory
-    session['status'] = 'accepted'
-    session['updatedAt'] = accepted_at
-    session['message'] = f'Accepted {len(selected)} validated discs ({added} new, {updated} updated). This was a partial scan; no existing inventory was deleted.'
-    _save_session(session)
-    return {'session': public_session(session), 'snapshot': source, 'added': added, 'updated': updated}
+                physical_id = uuid.uuid4().hex
+                physical = {'physicalId': physical_id, 'firstSeenAt': accepted_at}
+                inventory['items'].append(physical)
+                by_id[physical_id] = physical
+                added += 1
+            touched.add(physical['physicalId'])
+            equipped = _equipped_from_decision(item)
+            needs_review = None
+            prior = physical.get('equipped') if decision.startswith('existing:') else None
+            if equipped is None and prior is not None:
+                observed = observations.get((prior['agentId'], prior['slot']))
+                if observed is not None and disc_fingerprint(observed) == disc_fingerprint(item['disc']):
+                    equipped = prior
+                else:
+                    # An upgraded equipped disc no longer matches its HoYoLAB
+                    # observation; withhold it rather than count it twice.
+                    needs_review = {
+                        'reason': 'equipped-observation-changed',
+                        'previousAgentId': prior['agentId'],
+                        'previousSlot': prior['slot'],
+                    }
+            physical.update(
+                {
+                    'disc': item['disc'],
+                    'lastSeenAt': accepted_at,
+                    'equipped': equipped,
+                    'lockState': None,
+                    'source': {
+                        'kind': 'android-ocr',
+                        'scanId': session_id,
+                        'captureId': item['id'],
+                        'confidence': item['confidence'],
+                        'observedRolls': item['observedRolls'],
+                    },
+                }
+            )
+            physical.pop('needsReview', None)
+            if needs_review:
+                physical['needsReview'] = needs_review
+        slots = [
+            (item['equipped']['agentId'], item['equipped']['slot'])
+            for item in inventory['items'] if item.get('equipped')
+        ]
+        if len(slots) != len(set(slots)):
+            raise AndroidScanError(
+                'Two Drive Discs cannot match the same equipped Agent slot. Keep one of them as a separate disc.'
+            )
+        # Excluded captures were observed but not accepted, so only a scan that
+        # includes every capture may replace records it did not see.
+        complete = session['scope']['coverageVerified'] and all(item.get('included') for item in session['items'])
+        removed = 0
+        if complete:
+            kept = [item for item in inventory['items'] if item['physicalId'] in touched]
+            removed = len(inventory['items']) - len(kept)
+            inventory['items'] = kept
+        inventory['updatedAt'] = accepted_at
+        inventory['lastScan'] = {
+            'scanId': session_id,
+            'acceptedAt': accepted_at,
+            'mode': session['scope']['mode'],
+            'requestedScope': session['scope']['requested'],
+            'filters': session['scope']['filters'],
+            'coverage': 'complete' if complete else 'partial',
+            'coverageVerified': complete,
+            'acceptedItems': len(selected),
+        }
+        source['discInventory'] = inventory
+        snapshot = commit(source)
+        session['status'] = 'accepted'
+        session['updatedAt'] = accepted_at
+        summary = f'Accepted {len(selected)} validated discs ({added} new, {updated} updated'
+        if complete:
+            session['message'] = (
+                f'{summary}, {removed} older record{"" if removed == 1 else "s"} removed). '
+                'This verified complete scan replaced records it did not observe.'
+            )
+        elif session['scope']['coverageVerified']:
+            session['message'] = (
+                f'{summary}). Excluded captures made this a partial scan; no existing inventory was deleted.'
+            )
+        else:
+            session['message'] = f'{summary}). This was a partial scan; no existing inventory was deleted.'
+        _save_session(session)
+        return {
+            'session': public_session(session), 'snapshot': snapshot,
+            'added': added, 'updated': updated, 'removed': removed,
+        }
 
 
 def screenshot_path(session_id: str, capture_id: str) -> Path:

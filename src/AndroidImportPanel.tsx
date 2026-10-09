@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { LocalExport } from './drive.ts';
+import {
+    canDiscard,
+    canInclude,
+    dismissSession,
+    replacesInventory,
+    SAVED_SESSION_KEY,
+    sessionToRecover,
+} from './android-session.ts';
 import { api } from './local-api.ts';
 import type {
     AndroidScanItem,
@@ -53,11 +60,15 @@ export function AndroidImportPanel({
         try {
             const next = await api<AndroidStatus>('/api/android/status');
             setStatus(next);
-            if (!session && next.recoverableSessionId) {
+            const recoverable = sessionToRecover(
+                next.recoverableSessionId,
+                localStorage,
+            );
+            if (!session && recoverable) {
                 const recovered = await api<AndroidScanSession>(
-                    `/api/android/sessions/${next.recoverableSessionId}`,
+                    `/api/android/sessions/${recoverable}`,
                 );
-                localStorage.setItem('zzz-android-scan-session', recovered.id);
+                localStorage.setItem(SAVED_SESSION_KEY, recovered.id);
                 setSession(recovered);
             }
             const usable = next.devices.filter(
@@ -77,13 +88,14 @@ export function AndroidImportPanel({
     useEffect(() => {
         if (!open) return;
         void refreshStatus();
-        const saved = localStorage.getItem('zzz-android-scan-session');
+        const saved = sessionToRecover(
+            localStorage.getItem(SAVED_SESSION_KEY),
+            localStorage,
+        );
         if (saved && !session)
             api<AndroidScanSession>(`/api/android/sessions/${saved}`)
                 .then(setSession)
-                .catch(() =>
-                    localStorage.removeItem('zzz-android-scan-session'),
-                );
+                .catch(() => localStorage.removeItem(SAVED_SESSION_KEY));
         const timer = setInterval(refreshStatus, 3000);
         return () => clearInterval(timer);
     }, [open, session]);
@@ -119,7 +131,7 @@ export function AndroidImportPanel({
                 '/api/android/sessions',
                 { serial: device, scope, filters, mode },
             );
-            localStorage.setItem('zzz-android-scan-session', next.id);
+            localStorage.setItem(SAVED_SESSION_KEY, next.id);
             setSession(next);
         });
     }
@@ -156,21 +168,49 @@ export function AndroidImportPanel({
                 {},
             );
             setSession(next);
-            localStorage.removeItem('zzz-android-scan-session');
+            localStorage.removeItem(SAVED_SESSION_KEY);
+        });
+    }
+    function setAside() {
+        if (!session) return;
+        dismissSession(localStorage, session.id);
+        localStorage.removeItem(SAVED_SESSION_KEY);
+        setSession(null);
+    }
+    function discard() {
+        if (!session) return;
+        void task('Discarding scan…', async () => {
+            await post<AndroidScanSession>(
+                `/api/android/sessions/${session.id}/cancel`,
+                {},
+            );
+            setAside();
         });
     }
     function accept() {
         if (!session) return;
         void task(
-            `Validating and accepting this ${session.scope.coverageVerified ? 'complete' : 'partial'} scan…`,
+            `Validating and accepting this ${replacesInventory(session) ? 'complete' : 'partial'} scan…`,
             async () => {
-                const local = await api<LocalExport>('/api/storage/export');
-                const next = await post<AndroidScanSession>(
-                    `/api/android/sessions/${session.id}/accept`,
-                    { expectedHash: local.hash },
-                );
+                // The server compares each capture with the builds it was
+                // matched against, so no client-side hash is sent.
+                let next: AndroidScanSession;
+                try {
+                    next = await post<AndroidScanSession>(
+                        `/api/android/sessions/${session.id}/accept`,
+                        {},
+                    );
+                } catch (caught) {
+                    // A rejected accept may have re-matched stale captures;
+                    // show the choices that now need review.
+                    const current = await api<AndroidScanSession>(
+                        `/api/android/sessions/${session.id}`,
+                    ).catch(() => null);
+                    if (current) setSession(current);
+                    throw caught;
+                }
                 setSession(next);
-                localStorage.removeItem('zzz-android-scan-session');
+                localStorage.removeItem(SAVED_SESSION_KEY);
                 await onAccept();
             },
         );
@@ -194,6 +234,12 @@ export function AndroidImportPanel({
         session?.items.some((item) => item.included && item.issues.length) ??
         false;
     const included = session?.items.filter((item) => item.included).length ?? 0;
+    const physicalLevels = new Map(
+        snapshot?.discInventory?.items.map((item) => [
+            item.physicalId,
+            item.disc.level,
+        ]) ?? [],
+    );
     const priorReviewCount =
         snapshot?.discInventory?.items.filter((item) => item.needsReview)
             .length ?? 0;
@@ -477,6 +523,10 @@ export function AndroidImportPanel({
                                                                     0,
                                                                     8,
                                                                 )}
+                                                                {physicalLevels.has(
+                                                                    physicalId,
+                                                                ) &&
+                                                                    ` (stored at +${physicalLevels.get(physicalId)})`}
                                                             </button>
                                                         ),
                                                     )}
@@ -546,7 +596,9 @@ export function AndroidImportPanel({
                                             )}
                                             {!item.reconciliation
                                                 .reviewRequired &&
-                                                reviewable && (
+                                                reviewable &&
+                                                (item.included ||
+                                                    canInclude(item)) && (
                                                     <button
                                                         type='button'
                                                         class='text-button'
@@ -572,9 +624,11 @@ export function AndroidImportPanel({
                                 <div class='drive-confirm'>
                                     <p>
                                         Accepting merges only included results.{' '}
-                                        {session.scope.coverageVerified
+                                        {replacesInventory(session)
                                             ? 'This verified complete scan replaces older physical records not observed now.'
-                                            : 'This partial scan cannot remove existing inventory.'}
+                                            : session.scope.coverageVerified
+                                              ? 'Excluded captures make this a partial merge, so it cannot remove existing inventory.'
+                                              : 'This partial scan cannot remove existing inventory.'}
                                     </p>
                                     <button
                                         type='button'
@@ -590,13 +644,24 @@ export function AndroidImportPanel({
                                         Accept {included} validated disc
                                         {included === 1 ? '' : 's'}
                                     </button>
+                                    {canDiscard(session) && (
+                                        <button
+                                            type='button'
+                                            class='text-button'
+                                            disabled={!!busy}
+                                            onClick={discard}
+                                        >
+                                            Discard scan
+                                        </button>
+                                    )}
                                 </div>
                             )}
-                            {!capturing && (
+                            {!capturing && !running && (
                                 <button
                                     type='button'
                                     class='secondary'
-                                    onClick={() => setSession(null)}
+                                    disabled={!!busy}
+                                    onClick={setAside}
                                 >
                                     Start another scan
                                 </button>
