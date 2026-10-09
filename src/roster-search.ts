@@ -1,5 +1,11 @@
 import type { DiscEntry } from './data.ts';
-import { canUse, defaultProfile, equippedKeys, evaluate } from './optimizer.ts';
+import {
+    canUse,
+    defaultProfile,
+    equippedKeys,
+    evaluate,
+    loadout,
+} from './optimizer.ts';
 import type {
     Allocation,
     BuildCandidate,
@@ -77,20 +83,21 @@ export function searchRoster(
     const references: Record<string, number> = {};
     let best: Plan | null = null;
     const baseline: Plan = {};
+    const available = new Map(pool.map((e) => [e.key, e]));
     for (const id of ids) {
         const a = agents.get(id)!;
-        const score = evaluate(a, a.discs, profiles[id]);
-        if (
-            score.valid &&
-            score.score !== null &&
-            score.score > 0 &&
-            a.discs.length === 6
-        ) {
-            baseline[id] = {
-                keys: equippedKeys(a, snapshot),
-                score: score.score,
-                changes: 0,
-            };
+        // Score the current inventory, not the imported originals: edits and
+        // deletions change what this agent actually wears.
+        const keys = equippedKeys(a, snapshot);
+        const usable = keys.every((key) => {
+            const entry = available.get(key);
+            return entry !== undefined && canUse(entry, a, settings, snapshot);
+        });
+        const score = usable
+            ? evaluate(a, loadout(a, keys, snapshot), profiles[id])
+            : null;
+        if (score?.valid && score.score !== null && score.score > 0) {
+            baseline[id] = { keys, score: score.score, changes: 0 };
             references[id] = score.score;
         }
         portfolios[id] = baseline[id] ? [baseline[id]] : [];

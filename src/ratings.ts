@@ -77,16 +77,19 @@ export function discQuality(agent: Agent, disc: Disc, profile?: Profile) {
         disc.rarity === 'S' && ceiling > 0 && known
             ? Math.min(100, (100 * points) / ceiling)
             : null;
+    // Band at the displayed precision, so float noise such as 49.99999999999999
+    // cannot grade a disc below the score it shows.
+    const banded = score === null ? null : Math.round(score * 100) / 100;
     const grade =
-        score === null || disc.level < 15
+        banded === null || disc.level < 15
             ? null
-            : score >= 85
+            : banded >= 85
               ? 'S'
-              : score >= 70
+              : banded >= 70
                 ? 'A'
-                : score >= 50
+                : banded >= 50
                   ? 'B'
-                  : score >= 30
+                  : banded >= 30
                     ? 'C'
                     : 'D';
     const reason =
@@ -106,6 +109,14 @@ export function discQuality(agent: Agent, disc: Disc, profile?: Profile) {
         reason,
         remaining: disc.rarity === 'S' ? 5 - Math.floor(disc.level / 3) : null,
     };
+}
+
+// recommendedProfile fills fourSet/twoSet from the equipped build when nothing
+// is saved; checking a build against its own sets would always report "met".
+export function savedSetRequirements(profile?: Profile) {
+    return profile && profile.guidance?.explicitSets !== false
+        ? { fourSet: profile.fourSet, twoSet: profile.twoSet }
+        : { fourSet: '', twoSet: '' };
 }
 
 export interface ReadinessCheck {
@@ -161,15 +172,13 @@ export function buildReadiness(
         );
     }
     const counts = setCounts(agent.discs);
-    const requirements = [profile?.fourSet, profile?.twoSet];
+    const { fourSet, twoSet } = savedSetRequirements(profile);
     const guideSets = profile?.guidance?.sets;
     add(
         'Set requirements',
-        requirements.some(Boolean)
-            ? (!profile!.fourSet || counts[profile!.fourSet] >= 4) &&
-                  (!profile!.twoSet ||
-                      counts[profile!.twoSet] >=
-                          (profile!.fourSet === profile!.twoSet ? 6 : 2))
+        fourSet || twoSet
+            ? (!fourSet || counts[fourSet] >= 4) &&
+                  (!twoSet || counts[twoSet] >= (fourSet === twoSet ? 6 : 2))
             : guideSets?.length
               ? agent.discs.some(
                     (d) =>
@@ -177,7 +186,7 @@ export function buildReadiness(
                         guideSets.includes(d.set_effect.name),
                 )
               : null,
-        requirements.some(Boolean)
+        fourSet || twoSet
             ? 'Checked against your saved 4-piece / 2-piece requirements.'
             : guideSets?.length
               ? 'Checked against reviewed 4-piece recommendations. Changing active 4-piece effects is not modeled; search preserves them.'

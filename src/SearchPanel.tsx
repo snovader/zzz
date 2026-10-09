@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { inventoryDiscs, statName } from './data.ts';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { inventoryDiscs, inventoryVersion, statName } from './data.ts';
 import type { OptimizerSettings } from './optimizer.ts';
 import {
     appliedEffectCaps,
@@ -8,6 +8,7 @@ import {
     equippedKeys,
     evaluate,
     loadout,
+    presentKeys,
 } from './optimizer.ts';
 import type { Allocation, SearchProgress, SearchRequest } from './search.ts';
 import { specialtyGroups } from './specialty-priority.ts';
@@ -68,9 +69,11 @@ export function SearchPanel({
         undefined,
     );
     const activeOrder = simpleOrder ?? (mode === 'single' ? [agent.id] : order);
+    // The inventory is a search input: results reference its keys, which an
+    // accepted scan can replace before the reset effect below runs.
+    const inventory = useMemo(() => inventoryVersion(snapshot), [snapshot]);
     const inputKey = JSON.stringify([
-        snapshot.uid,
-        snapshot.completedAt,
+        inventory,
         settings,
         activeOrder,
         allowDonors,
@@ -624,7 +627,14 @@ export function SearchPanel({
                                     const before = evaluate(a, a.discs, p);
                                     const after = evaluate(
                                         a,
-                                        loadout(a, r.builds[0].keys, snapshot),
+                                        loadout(
+                                            a,
+                                            presentKeys(
+                                                r.builds[0].keys,
+                                                snapshot,
+                                            ),
+                                            snapshot,
+                                        ),
                                         p,
                                     );
                                     const changes =
@@ -903,7 +913,21 @@ export function SearchPanel({
                                                 {build.keys.map((key, slot) => {
                                                     const e = pool.find(
                                                         (e) => e.key === key,
-                                                    )!;
+                                                    );
+                                                    if (!e)
+                                                        return (
+                                                            <p>
+                                                                <b>
+                                                                    Slot{' '}
+                                                                    {slot + 1}
+                                                                </b>
+                                                                <span>
+                                                                    No longer in
+                                                                    your
+                                                                    inventory
+                                                                </span>
+                                                            </p>
+                                                        );
                                                     return (
                                                         <p>
                                                             <b>
@@ -949,7 +973,10 @@ export function SearchPanel({
                                                             target,
                                                             loadout(
                                                                 target,
-                                                                build.keys,
+                                                                presentKeys(
+                                                                    build.keys,
+                                                                    snapshot,
+                                                                ),
                                                                 snapshot,
                                                             ),
                                                             profile,

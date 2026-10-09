@@ -240,6 +240,7 @@ Strategy, selection and importance are session-only settings included in proposa
 downloads; **Save preferences** continues to persist stat profiles and locks.
 
 Protect a whole Agent or individual equipped slots to reserve those observations.
+A slot lock follows the disc in that slot when an Android scan reconciles it.
 **Optimize roster** removes the eight-agent limit for a separate bounded,
 specialty-priority search. It defaults fully equipped, unprotected agents to Build and
 everyone else to Protect. Bench explicitly permits donations; saved agent and
@@ -566,7 +567,9 @@ upgrading in ZZZ, capture the changed disc in **Import from Android**, choose
 Agent pages show build readiness separately from the imported HoYoLAB equipment
 grade. Readiness checks six equipped discs, S-rank +15 enhancement, W-engine
 presence, saved main-stat/set requirements, saved stat minimums, and supported
-effect-cap thresholds. Missing requirements or combat/team assumptions are
+effect-cap thresholds. Set defaults taken from the equipped build are not saved
+requirements; without a saved set choice, readiness checks the guide's
+recommended 4-piece sets. Missing requirements or combat/team assumptions are
 explicitly unknown. These are equipment/target checks, not a combat simulation;
 skill activation conditions must still hold. HoYoLAB's default/unavailable grade
 is shown as unrated, and its score is never described as a performance percentage.
@@ -587,7 +590,8 @@ shown alongside the breakdown and checked at build level. Three-substat starts
 have one fewer total roll at +15. These scores retain their value above effect
 caps so a disc's reusable quality is distinct from its current allocation value.
 
-At +15, fixed app grade bands are S ≥85, A ≥70, B ≥50, C ≥30, D below 30.
+At +15, fixed app grade bands are S ≥85, A ≥70, B ≥50, C ≥30, D below 30,
+applied to the score as displayed (two decimals).
 They are not calibrated player percentiles or HoYoLAB grades. Unfinished discs
 show their current score and remaining enhancement milestones without a final
 letter grade. Non-S-rank discs, absent positive weights, and incomplete or

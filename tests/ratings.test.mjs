@@ -240,3 +240,16 @@ test('combat assumptions and unresolved team context stay unknown until supplied
         'missing',
     );
 });
+
+test('grades band the displayed score, not float noise below a boundary', () => {
+    const weights = { 12102: 0.1, 31203: 0.1, 12103: 0.35, 23203: 0.2 };
+    const d = disc([
+        [12102, 5],
+        [31203, 2],
+        [12103, 1],
+        [23203, 1],
+    ]);
+    const rating = discQuality(agent(), d, profile(weights));
+    assert.ok(rating.score < 50 && rating.score > 49.99); // 1.25 / 2.5 in floats
+    assert.equal(rating.grade, 'B');
+});

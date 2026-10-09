@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { equippedDiscs } from '../src/data.ts';
+import { equippedDiscs, inventoryDiscs } from '../src/data.ts';
 import {
     canUse,
     defaultProfile,
@@ -225,4 +225,95 @@ test('invalid roster budgets and weighted importance are rejected', () => {
         allocate({ ...r, mode: 'weighted', agentWeights: { 1: 0 } }).complete,
         false,
     );
+});
+
+// Every exported plan must match the current inventory: six present discs per
+// Build agent, used once, with scores computed from the discs actually assigned.
+function current(request, result) {
+    assert.equal(result.complete, true);
+    const all = Object.values(result.assignments).flat().filter(Boolean);
+    assert.equal(new Set(all).size, all.length);
+    const keys = new Set(inventoryDiscs(request.snapshot).map((e) => e.key));
+    for (const r of result.results) {
+        const a = request.snapshot.agents.find((a) => a.id === r.agentId);
+        const assigned = result.assignments[a.id];
+        assert.ok(
+            assigned.every((key) => keys.has(key)),
+            assigned.join(),
+        );
+        assert.equal(
+            r.builds[0].score,
+            evaluate(
+                a,
+                loadout(a, assigned, request.snapshot),
+                request.settings.profiles[a.id],
+            ).score,
+        );
+    }
+}
+test('deleted equipped discs are not part of the roster baseline', () => {
+    const request = fixture();
+    request.settings.lockedDiscs = [];
+    const [a] = request.snapshot.agents;
+    request.snapshot.discInventory = {
+        version: 1,
+        items: [2, 3].map((slot) => ({
+            physicalId: `spare-${slot}`,
+            disc: { ...structuredClone(a.discs[slot - 1]), id: 90 + slot },
+            equipped: null,
+        })),
+    };
+    request.snapshot.discEdits = {
+        version: 1,
+        updatedAt: 'now',
+        items: [2, 3].map((slot) => ({
+            key: `1:${slot}`,
+            original: a.discs[slot - 1],
+            replacement: null,
+        })),
+    };
+    const updates = [];
+    const r = allocate(
+        request,
+        () => {},
+        (p) => {
+            current(request, p);
+            updates.push(p);
+        },
+    );
+    current(request, r);
+    assert.ok(updates.length);
+    assert.deepEqual(r.assignments[1].slice(1, 3), [
+        'physical:spare-2',
+        'physical:spare-3',
+    ]);
+});
+test('edited equipped discs are scored as edited in the roster baseline', () => {
+    const request = fixture();
+    const [a] = request.snapshot.agents;
+    request.snapshot.discEdits = {
+        version: 1,
+        updatedAt: 'now',
+        items: [
+            {
+                key: '1:1',
+                original: a.discs[0],
+                replacement: {
+                    ...a.discs[0],
+                    properties: [{ type: 20103, name: 'Stat', value: '5%' }],
+                },
+            },
+        ],
+    };
+    const updates = [];
+    const r = allocate(
+        request,
+        () => {},
+        (p) => {
+            current(request, p);
+            updates.push(p);
+        },
+    );
+    current(request, r);
+    assert.equal(updates[0].global.references[1], 55);
 });

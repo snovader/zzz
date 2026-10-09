@@ -1,7 +1,7 @@
 import type { CapContext } from './caps.ts';
 import { capOptions, effectCaps, scoringCap } from './caps.ts';
 import type { DiscEntry } from './data.ts';
-import { clean, inventoryDiscs } from './data.ts';
+import { clean, discFingerprint, inventoryDiscs } from './data.ts';
 import type { Agent, Disc, Snapshot } from './types.ts';
 
 export const metrics = [
@@ -233,18 +233,24 @@ export interface Projection {
     warnings: string[];
     blocked: boolean;
 }
+// Per-slot observable stats and sets. Scanned copies of equipped discs lack
+// HoYoLAB's recommendation metadata and may be listed in another order.
+const equipment = (discs: Disc[]) =>
+    JSON.stringify(
+        [...discs].sort((a, b) => a.position - b.position).map(discFingerprint),
+    );
 export function project(agent: Agent, discs: Disc[]): Projection {
     const before = contribution(agent.discs),
         after = contribution(discs);
     const currentCounts = setCounts(agent.discs),
         nextCounts = setCounts(discs);
-    const changedUnknown = [
-        ...new Set([...before.unknown, ...after.unknown]),
-    ].filter(() => {
-        // Unknown effects are safe to hold constant only when their source equipment
-        // is identical; do not silently assume a new unknown effect is irrelevant.
-        return JSON.stringify(agent.discs) !== JSON.stringify(discs);
-    });
+    // Unknown effects are safe to hold constant only when their source equipment
+    // is identical; do not silently assume a new unknown effect is irrelevant.
+    const unknown = [...new Set([...before.unknown, ...after.unknown])];
+    const changedUnknown =
+        unknown.length && equipment(agent.discs) !== equipment(discs)
+            ? unknown
+            : [];
     const changedFour = Object.keys({ ...currentCounts, ...nextCounts }).filter(
         (id) => currentCounts[id] >= 4 !== nextCounts[id] >= 4,
     );
@@ -356,6 +362,18 @@ export function mainPreferenceScore(discs: Disc[], profile: Profile): number {
         0,
     );
 }
+// Disc locks name an equipped slot (`agentId:slot`), the only form saved
+// preferences accept. When a scan reconciles that slot, its `physical:` entry
+// replaces the HoYoLAB observation and inherits the lock.
+export const lockKey = (entry: DiscEntry) =>
+    entry.wearer ? `${entry.wearer.id}:${entry.disc.position}` : entry.key;
+const slotLocked = (
+    key: string,
+    settings: OptimizerSettings,
+    snapshot: Snapshot,
+) =>
+    settings.discSnapshot === epoch(snapshot) &&
+    settings.lockedDiscs.includes(key);
 export function isLocked(
     entry: DiscEntry,
     settings: OptimizerSettings,
@@ -364,9 +382,25 @@ export function isLocked(
     return (
         (entry.wearer !== null &&
             settings.lockedAgents.includes(entry.wearer.id)) ||
-        (settings.discSnapshot === epoch(snapshot) &&
-            settings.lockedDiscs.includes(entry.key))
+        slotLocked(entry.key, settings, snapshot) ||
+        slotLocked(lockKey(entry), settings, snapshot)
     );
+}
+// Search calls canUse for every disc and agent, so index the wearers once per
+// snapshot. Loaded snapshots are never mutated; edits produce a new snapshot.
+const wearers = new WeakMap<Snapshot, Map<string, DiscEntry>>();
+// The disc currently filling an agent's slot, whichever key format it uses.
+export function ownEntry(agent: Agent, slot: number, snapshot: Snapshot) {
+    let index = wearers.get(snapshot);
+    if (!index) {
+        index = new Map();
+        for (const e of inventoryDiscs(snapshot)) {
+            const key = e.wearer && `${e.wearer.id}:${e.disc.position}`;
+            if (key && !index.has(key)) index.set(key, e);
+        }
+        wearers.set(snapshot, index);
+    }
+    return index.get(`${agent.id}:${slot}`);
 }
 export function canUse(
     entry: DiscEntry,
@@ -374,21 +408,16 @@ export function canUse(
     settings: OptimizerSettings,
     snapshot: Snapshot,
 ) {
-    const own = agent.discs.find((d) => d.position === entry.disc.position);
-    const ownEntry = own && {
-        key: `${agent.id}:${own.position}`,
-        disc: own,
-        wearer: agent,
-        source: 'hoyolab-equipped' as const,
-    };
-    if (
-        settings.lockedAgents.includes(agent.id) ||
-        (ownEntry && isLocked(ownEntry, settings, snapshot))
-    )
-        return entry.key === ownEntry?.key;
-    return (
-        entry.wearer?.id === agent.id || !isLocked(entry, settings, snapshot)
-    );
+    // The agent's own disc for this slot: the entry ownEntry would resolve.
+    if (entry.wearer?.id === agent.id) return true;
+    if (settings.lockedAgents.includes(agent.id)) return false;
+    // A locked own disc reserves its slot. Resolve it only when a lock exists.
+    const own =
+        settings.discSnapshot === epoch(snapshot) &&
+        settings.lockedDiscs.length > 0 &&
+        ownEntry(agent, entry.disc.position, snapshot);
+    if (own && isLocked(own, settings, snapshot)) return false;
+    return !isLocked(entry, settings, snapshot);
 }
 export function loadout(
     _agent: Agent,
@@ -407,6 +436,19 @@ export function loadout(
         discs.push(entry.disc);
     });
     return discs;
+}
+// Keys can outlive the inventory they came from, e.g. a trial or proposal made
+// before an accepted scan. Render paths blank those slots rather than throwing.
+export function presentKeys(keys: string[], snapshot: Snapshot): string[] {
+    const pool = new Map(inventoryDiscs(snapshot).map((e) => [e.key, e]));
+    const seen = new Set<string>();
+    return Array.from({ length: 6 }, (_, index) => {
+        const key = keys[index] ?? '';
+        if (pool.get(key)?.disc.position !== index + 1 || seen.has(key))
+            return '';
+        seen.add(key);
+        return key;
+    });
 }
 export const equippedKeys = (agent: Agent, snapshot?: Snapshot) =>
     Array.from({ length: 6 }, (_, i) =>

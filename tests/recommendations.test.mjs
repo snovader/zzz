@@ -9,12 +9,17 @@ import {
     setCounts,
     statScore,
 } from '../src/optimizer.ts';
-import { buildReadiness, ratingWeights } from '../src/ratings.ts';
+import {
+    buildReadiness,
+    ratingWeights,
+    savedSetRequirements,
+} from '../src/ratings.ts';
 import {
     discWithRecommendations,
     displayRecommendations,
     emptyProfile,
     recommendedProfile,
+    recommendedProfiles,
 } from '../src/recommendations.ts';
 import { allocate } from '../src/search.ts';
 
@@ -423,4 +428,36 @@ test('automatic defaults preserve equipped 4+2 sets across every allocation stra
     });
     assert.equal(impossible.complete, false);
     assert.equal(impossible.results[0].builds.length, 0);
+});
+
+test('readiness ignores equipped set defaults and falls back to the guide', () => {
+    const a = agent(1491);
+    a.discs = a.discs.map((d) => ({
+        ...d,
+        set_effect: { ...d.set_effect, name: 'Unrecommended Set' },
+    }));
+    const check = (p) =>
+        buildReadiness(a, p).find((c) => c.label === 'Set requirements');
+    const automatic = recommendedProfile(a);
+    assert.equal(automatic.fourSet, '10'); // Still a search constraint.
+    assert.deepEqual(savedSetRequirements(automatic), {
+        fourSet: '',
+        twoSet: '',
+    });
+    assert.equal(check(automatic).status, 'missing');
+    assert.match(check(automatic).note, /reviewed 4-piece/);
+    const saved = recommendedProfile(a, { ...emptyProfile(), fourSet: '10' });
+    assert.equal(check(saved).status, 'met');
+    assert.match(check(saved).note, /saved 4-piece/);
+    const optOut = recommendedProfile(a, emptyProfile());
+    assert.equal(check(optOut).status, 'missing');
+});
+
+test('inventory profiles are one stable object per snapshot', () => {
+    const agents = [agent(1491), agent(1261)];
+    const snapshot = { uid: 'memo', completedAt: 'test', agents };
+    const profiles = recommendedProfiles(snapshot);
+    assert.equal(recommendedProfiles(snapshot), profiles);
+    assert.deepEqual(profiles[1491], recommendedProfile(agents[0]));
+    assert.notEqual(recommendedProfiles({ ...snapshot }), profiles);
 });
