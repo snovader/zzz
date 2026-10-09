@@ -1,4 +1,5 @@
 import { capOptions, effectCaps } from './caps.ts';
+import { setNameKey } from './data.ts';
 import type { Profile } from './optimizer.ts';
 import { number, setCounts } from './optimizer.ts';
 import type { Agent, Disc } from './types.ts';
@@ -173,7 +174,7 @@ export function buildReadiness(
     }
     const counts = setCounts(agent.discs);
     const { fourSet, twoSet } = savedSetRequirements(profile);
-    const guideSets = profile?.guidance?.sets;
+    const guideSets = profile?.guidance?.sets.map(setNameKey);
     add(
         'Set requirements',
         fourSet || twoSet
@@ -183,7 +184,7 @@ export function buildReadiness(
               ? agent.discs.some(
                     (d) =>
                         counts[d.set_effect.id] >= 4 &&
-                        guideSets.includes(d.set_effect.name),
+                        guideSets.includes(setNameKey(d.set_effect.name)),
                 )
               : null,
         fourSet || twoSet

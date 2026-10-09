@@ -4,6 +4,16 @@ export const statName = (s: Stat) =>
     `${s.name}${s.value.includes('%') && ['HP', 'ATK', 'DEF'].includes(s.name) ? ' %' : ''}`;
 export const clean = (text = '') =>
     text.replace(/<[^>]*>/g, '').replace(/\\n/g, '\n');
+// Compare the guide's set names exactly apart from typography, not by substring
+// or fuzzy matching. Imported item-type IDs are not the guide's set identifiers.
+// Typographic apostrophes: left/right quotes, modifier letter and fullwidth.
+export const setNameKey = (name: string) =>
+    name
+        .normalize('NFKC')
+        .trim()
+        .toLowerCase()
+        .replace(/[\u2018\u2019\u02bc\uff07]/g, "'")
+        .replace(/\s+/g, ' ');
 
 export const recommendedStatName = (s: { type: number; name: string }) =>
     ({ 11102: 'HP %', 12102: 'ATK %', 13102: 'DEF %', 31203: 'AP' })[s.type] ??

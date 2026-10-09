@@ -234,6 +234,24 @@ test('main recommendations are soft alternatives, not hard feasibility constrain
         5,
     );
     assert.equal(evaluate(a, improved, p).valid, true);
+    // The bonus is fixed: scaling every stat weight scales only the stat score.
+    const bonus = mainPreferenceScore(a.discs, p);
+    assert.ok(bonus > 0);
+    const scaled = {
+        ...p,
+        rules: Object.fromEntries(
+            Object.entries(p.rules).map(([id, rule]) => [
+                id,
+                { ...rule, weight: rule.weight * 100 },
+            ]),
+        ),
+    };
+    assert.ok(
+        Math.abs(
+            evaluate(a, a.discs, scaled).score -
+                (100 * (before.score - bonus) + bonus),
+        ) < 1e-6,
+    );
 });
 
 test('automatic mode rejects unknown base changes even when the affected stat is unweighted', () => {

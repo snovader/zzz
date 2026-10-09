@@ -235,7 +235,7 @@ test('all listed set alternatives match, tolerating typography but not default e
             twoSet: '2',
             guidance: {
                 ...profile.guidance,
-                sets: ['Shockstar Disco', "Dawn's Bloom"],
+                sets: ['Shockstar Disco', "Dawn's Bloom", "Phaethon's Melody"],
             },
         },
     };
@@ -243,12 +243,16 @@ test('all listed set alternatives match, tolerating typography but not default e
         entry('first', 1, 11103, [12102]),
         entry('alternative', 4, 21103),
         entry('wrong', 4, 21103),
+        entry('modifier-apostrophe', 4, 21103),
+        entry('fullwidth-apostrophe', 4, 21103),
     ];
     entries[1].disc.set_effect.name = '  DAWN’S   BLOOM ';
     entries[2].disc.set_effect.name = 'Other set';
+    entries[3].disc.set_effect.name = 'Phaethon\u02bcs Melody';
+    entries[4].disc.set_effect.name = 'Dawn\uff07s Bloom';
     assert.deepEqual(
         [...matchingKeys(match(entries, [agent()], profiles))],
-        ['first', 'alternative'],
+        ['first', 'alternative', 'modifier-apostrophe', 'fullwidth-apostrophe'],
     );
 });
 

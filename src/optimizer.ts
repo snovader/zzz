@@ -239,11 +239,17 @@ const equipment = (discs: Disc[]) =>
     JSON.stringify(
         [...discs].sort((a, b) => a.position - b.position).map(discFingerprint),
     );
+// Sets whose 4-piece bonus is active in one loadout but not the other.
+export function changedFourPieces(before: Disc[], after: Disc[]): string[] {
+    const currentCounts = setCounts(before),
+        nextCounts = setCounts(after);
+    return Object.keys({ ...currentCounts, ...nextCounts }).filter(
+        (id) => currentCounts[id] >= 4 !== nextCounts[id] >= 4,
+    );
+}
 export function project(agent: Agent, discs: Disc[]): Projection {
     const before = contribution(agent.discs),
         after = contribution(discs);
-    const currentCounts = setCounts(agent.discs),
-        nextCounts = setCounts(discs);
     // Unknown effects are safe to hold constant only when their source equipment
     // is identical; do not silently assume a new unknown effect is irrelevant.
     const unknown = [...new Set([...before.unknown, ...after.unknown])];
@@ -251,9 +257,7 @@ export function project(agent: Agent, discs: Disc[]): Projection {
         unknown.length && equipment(agent.discs) !== equipment(discs)
             ? unknown
             : [];
-    const changedFour = Object.keys({ ...currentCounts, ...nextCounts }).filter(
-        (id) => currentCounts[id] >= 4 !== nextCounts[id] >= 4,
-    );
+    const changedFour = changedFourPieces(agent.discs, discs);
     const blocked = changedUnknown.length > 0 || changedFour.length > 0;
     const warnings = [...changedUnknown];
     if (changedFour.length)
@@ -290,27 +294,7 @@ export function project(agent: Agent, discs: Disc[]): Projection {
 }
 export function evaluate(agent: Agent, discs: Disc[], profile: Profile) {
     const projection = project(agent, discs),
-        violations: string[] = [];
-    const counts = setCounts(discs);
-    if (discs.length !== 6) violations.push('Fill all six slots.');
-    for (const [slot, type] of Object.entries(profile.mains))
-        if (
-            type &&
-            !discs
-                .find((d) => d.position === Number(slot))
-                ?.main_properties.some((p) => p.type === Number(type))
-        )
-            violations.push(`Slot ${slot} needs its preferred main stat.`);
-    if (profile.fourSet && !(counts[profile.fourSet] >= 4))
-        violations.push('Required 4-piece set is missing.');
-    if (
-        profile.twoSet &&
-        !(
-            counts[profile.twoSet] >=
-            (profile.twoSet === profile.fourSet ? 6 : 2)
-        )
-    )
-        violations.push('Required 2-piece set is missing.');
+        violations = slotViolations(discs, profile);
     let score = 0,
         weighted = false,
         unknown = projection.blocked;
@@ -349,6 +333,32 @@ export function evaluate(agent: Agent, discs: Disc[], profile: Profile) {
         score: unknown || !weighted ? null : score,
         valid: !unknown && !violations.length,
     };
+}
+// Slot, main-stat and set requirements depend only on which discs fill which
+// slots, never on their substat rolls.
+export function slotViolations(discs: Disc[], profile: Profile): string[] {
+    const violations: string[] = [];
+    const counts = setCounts(discs);
+    if (discs.length !== 6) violations.push('Fill all six slots.');
+    for (const [slot, type] of Object.entries(profile.mains))
+        if (
+            type &&
+            !discs
+                .find((d) => d.position === Number(slot))
+                ?.main_properties.some((p) => p.type === Number(type))
+        )
+            violations.push(`Slot ${slot} needs its preferred main stat.`);
+    if (profile.fourSet && !(counts[profile.fourSet] >= 4))
+        violations.push('Required 4-piece set is missing.');
+    if (
+        profile.twoSet &&
+        !(
+            counts[profile.twoSet] >=
+            (profile.twoSet === profile.fourSet ? 6 : 2)
+        )
+    )
+        violations.push('Required 2-piece set is missing.');
+    return violations;
 }
 export function mainPreferenceScore(discs: Disc[], profile: Profile): number {
     return Object.entries(profile.guidance?.mains ?? {}).reduce(

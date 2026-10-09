@@ -293,6 +293,56 @@ test('protections, donor opt-in, requirements and unsupported data constrain sug
     assert.equal(suggestUpgrades(invalid).skipped, 1);
 });
 
+test('a disc that would break the reference sets is left out, not sent to review', () => {
+    const twoPiece = {
+        id: 20,
+        name: 'Two-piece',
+        two_piece_description: 'HP +10%',
+        four_piece_description: '',
+    };
+    // Saved 4pc A + 2pc B requirements, and none (the 4-piece bonus still changes).
+    for (const [fourSet, twoSet] of [
+        ['10', '20'],
+        ['', ''],
+    ]) {
+        const input = request();
+        Object.assign(input.settings.profiles[99999], { fourSet, twoSet });
+        for (const equipped of input.snapshot.agents[0].discs.slice(4))
+            equipped.set_effect = twoPiece;
+        input.snapshot.discInventory.items = [
+            {
+                physicalId: 'breaks-four',
+                disc: disc({ set_effect: twoPiece }),
+                equipped: null,
+            },
+            {
+                physicalId: 'fills-two',
+                disc: disc({
+                    position: 5,
+                    main_properties: [sub(11102, '7.5%')],
+                    set_effect: twoPiece,
+                }),
+                equipped: null,
+            },
+        ];
+        const result = suggestUpgrades(input);
+        const keys = result.suggestions.map((s) => s.key);
+        assert.ok(!keys.includes('physical:breaks-four'));
+        assert.ok(keys.includes('physical:fills-two'));
+        assert.ok(
+            result.suggestions.every(
+                (s) => s.chance !== null && s.action !== 'Review potential',
+            ),
+        );
+        assert.deepEqual(
+            result.notes.filter((note) => note.includes('left out')),
+            [
+                "Test Agent: 1 disc left out because, with the reference's other five slots fixed, the set or main stat would break a requirement or change an active 4-piece bonus.",
+            ],
+        );
+    }
+});
+
 test('weighted distribution separates expectation, central interval and extreme upside', () => {
     assert.deepEqual(
         distribution([
