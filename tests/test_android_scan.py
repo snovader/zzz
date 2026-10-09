@@ -1,6 +1,5 @@
 import copy
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 import stat
 import tempfile
