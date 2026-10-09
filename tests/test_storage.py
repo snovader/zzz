@@ -49,6 +49,38 @@ def fixture():
     )
 
 
+def equipped_fixture(disc):
+    """The fixture with Agent 1011 wearing a HoYoLAB observation of `disc`."""
+    source = fixture()
+    raw = source['agents'][0]['raw']
+
+    def stat(value):
+        return dict(property_name=value['name'], property_id=value['type'], base=value['value'])
+
+    effect = disc['set_effect']
+    raw['equip'] = [
+        dict(
+            id=34145,
+            level=disc['level'],
+            name=disc['name'],
+            icon=disc['icon'],
+            rarity=disc['rarity'],
+            main_properties=[stat(s) for s in disc['main_properties']],
+            properties=[stat(s) for s in disc['properties']],
+            equip_suit=dict(
+                suit_id=effect['id'],
+                name=effect['name'],
+                own=4,
+                desc1=effect['two_piece_description'],
+                desc2=effect['four_piece_description'],
+            ),
+            equipment_type=disc['position'],
+        )
+    ]
+    source['agents'][0]['build'] = ZZZFullAgent.model_validate(raw).model_dump(mode='json')
+    return source
+
+
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -323,6 +355,25 @@ class StorageTests(unittest.TestCase):
             validated['discInventory']['items'][0]['needsReview']['previousSlot'],
             5,
         )
+
+    def test_corrections_on_withheld_discs_are_kept_but_not_counted(self):
+        withheld = self.inventory_item('b' * 32)
+        withheld['needsReview'] = {
+            'reason': 'equipped-observation-changed',
+            'previousAgentId': 1011,
+            'previousSlot': 5,
+        }
+        source = equipped_fixture({**withheld['disc'], 'level': 12})
+        source['discInventory'] = {'version': 1, 'items': [withheld, self.inventory_item('c' * 32)]}
+        deletion = dict(key='physical:' + 'b' * 32, original=copy.deepcopy(withheld['disc']), replacement=None)
+        source['discEdits'] = dict(version=1, updatedAt='2026-01-03T00:00:00+00:00', items=[deletion])
+        validated = storage.validate_snapshot(source, '123')
+        self.assertEqual(validated['discEdits']['items'], [deletion])
+        # The scanned copy and the changed HoYoLAB slot; the withheld deletion is not subtracted twice.
+        self.assertEqual(validated['summary']['discs'], 2)
+        # A rescan that changes the withheld disc still supersedes its correction.
+        source['discInventory']['items'][0]['disc']['level'] = 12
+        self.assertEqual(storage.validate_snapshot(source, '123')['discEdits']['items'], [])
 
     @staticmethod
     def inventory_item(physical_id, equipped=False):

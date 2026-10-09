@@ -171,6 +171,40 @@ class DiscEditTests(unittest.TestCase):
         self.assertNotIn('1011:5', disc_edits.original_discs(source))
         self.assertEqual(disc_edits.available_count(source), 1)
 
+    def test_deletion_survives_review_and_applies_again_when_relinked(self):
+        linked = test_storage.equipped_fixture(self.disc)
+        linked['discInventory'] = {
+            'version': 1,
+            'items': [test_storage.StorageTests.inventory_item('a' * 32, equipped=True)],
+        }
+        self.latest.write_text(json.dumps(linked))
+        disc_edits.mutate(self.body('delete'))
+        deletion = json.loads(self.latest.read_text())['discEdits']['items']
+        self.assertEqual(len(deletion), 1)
+
+        # The slot now shows another disc: the deleted record is withheld for review.
+        changed = test_storage.equipped_fixture({**self.disc, 'level': 12})
+        changed['summary'] = dict(discs=1)
+        preserve_local_data(changed, json.loads(self.latest.read_text()), '123')
+        self.assertIn('needsReview', changed['discInventory']['items'][0])
+        self.latest.write_text(json.dumps(changed))
+        storage.save_optimizer(self.source['optimizer'], storage.export_snapshot()['hash'])
+        withheld = json.loads(self.latest.read_text())
+        self.assertEqual(withheld['discEdits']['items'], deletion)
+        self.assertEqual(withheld['summary']['discs'], 1)  # Only the changed HoYoLAB slot.
+
+        # The slot shows the deleted disc again: it is relinked and stays deleted.
+        restored = test_storage.equipped_fixture(self.disc)
+        restored['summary'] = dict(discs=1)
+        preserve_local_data(restored, withheld, '123')
+        [item] = restored['discInventory']['items']
+        self.assertEqual(item['equipped'], dict(agentId=1011, slot=5, match='exact-stats'))
+        self.assertNotIn('needsReview', item)
+        validated = storage.validate_snapshot(restored, '123')
+        self.assertEqual(validated['discEdits']['items'], deletion)
+        self.assertEqual(validated['summary']['discs'], 0)
+        self.assertNotIn('1011:5', disc_edits.original_discs(validated))
+
     def test_b_rank_one_stat_is_editable_and_wrong_roll_total_rejected(self):
         original = {**self.disc, 'rarity': 'B'}
         result = disc_edits.replacement_disc(

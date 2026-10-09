@@ -25,10 +25,11 @@ def editor_catalog():
     }
 
 
-def original_discs(source):
+def original_discs(source, withheld=False):
+    """Allocatable observations by identity; `withheld` adds scanned discs held for review."""
     inventory = source.get('discInventory', {}).get('items', [])
     matched = {(i['equipped']['agentId'], i['equipped']['slot']) for i in inventory if i.get('equipped')}
-    discs = {f'physical:{i["physicalId"]}': i['disc'] for i in inventory if not i.get('needsReview')}
+    discs = {f'physical:{i["physicalId"]}': i['disc'] for i in inventory if withheld or not i.get('needsReview')}
     for entry in source['agents']:
         agent = entry['build']
         for disc in agent['discs']:
@@ -38,7 +39,9 @@ def original_discs(source):
 
 
 def active_edits(source):
-    originals = original_discs(source)
+    # A disc withheld for review keeps its correction until its own stats change,
+    # so the correction applies again once the disc is reconciled.
+    originals = original_discs(source, withheld=True)
     return {
         edit['key']: edit
         for edit in source.get('discEdits', {}).get('items', [])
@@ -48,7 +51,10 @@ def active_edits(source):
 
 
 def available_count(source):
-    return len(original_discs(source)) - sum(e['replacement'] is None for e in active_edits(source).values())
+    originals = original_discs(source)
+    return len(originals) - sum(
+        edit['replacement'] is None for key, edit in active_edits(source).items() if key in originals
+    )
 
 
 def replacement_disc(original, changes):
