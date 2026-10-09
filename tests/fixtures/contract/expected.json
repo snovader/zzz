@@ -1,0 +1,169 @@
+{
+    "identical-copies": {
+        "description": "Identical-stat copies worn by two Agents and one unequipped scan count as the same disc but stay three identities.",
+        "fingerprintClasses": [
+            ["1011:5", "1021:5", "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+        ],
+        "inventoryKeys": [
+            "1011:5",
+            "1021:5",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 3
+    },
+    "flat-vs-percent": {
+        "description": "Flat ATK and ATK% are different stats, so a deletion recorded against the ATK% copy does not apply to the flat one now in that slot.",
+        "fingerprintClasses": [
+            ["1011:4"],
+            ["original:1011:4", "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+        ],
+        "inventoryKeys": [
+            "1011:4",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 2
+    },
+    "stat-order": {
+        "description": "Substats listed in a different order are the same disc, so a deletion recorded in HoYoLAB order still applies to the rescanned copy.",
+        "fingerprintClasses": [
+            [
+                "1011:1",
+                "original:physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+        ],
+        "inventoryKeys": ["1011:1"],
+        "activeEditKeys": ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        "deletedKeys": ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        "availableCount": 1
+    },
+    "display-fields": {
+        "description": "recommendedRolls, recommendedUpgrades and per-stat recommendation metadata on the equipped copy are not identity, so its edit still applies.",
+        "fingerprintClasses": [
+            [
+                "1011:6",
+                "original:1011:6",
+                "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ],
+            ["replacement:1011:6"]
+        ],
+        "inventoryKeys": [
+            "1011:6",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "activeEditKeys": ["1011:6"],
+        "deletedKeys": [],
+        "availableCount": 2
+    },
+    "scan-matched-slot": {
+        "description": "A scan matched to an equipped slot replaces that slot's agentId:slot observation instead of being counted twice.",
+        "fingerprintClasses": [
+            ["1011:1", "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            ["1011:2"]
+        ],
+        "inventoryKeys": [
+            "1011:2",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 2
+    },
+    "withheld": {
+        "description": "A scan withheld for review is not allocatable; the upgraded disc now observed in its previous slot is.",
+        "fingerprintClasses": [
+            ["1011:3"],
+            ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+        ],
+        "inventoryKeys": ["1011:3"],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 1
+    },
+    "withheld-deleted": {
+        "description": "A deletion on a withheld disc is kept so it applies again once the disc is reconciled, but the disc is neither listed as deleted nor counted.",
+        "fingerprintClasses": [
+            ["1011:3"],
+            [
+                "original:physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+        ],
+        "inventoryKeys": ["1011:3"],
+        "activeEditKeys": ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        "deletedKeys": [],
+        "availableCount": 1
+    },
+    "superseded-edit": {
+        "description": "An upgraded HoYoLAB observation and a rescanned upgrade both supersede the edits recorded against their earlier stats.",
+        "fingerprintClasses": [
+            ["1011:4"],
+            ["original:1011:4"],
+            ["original:physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            ["replacement:1011:4"]
+        ],
+        "inventoryKeys": [
+            "1011:4",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 2
+    },
+    "deleted-equipped": {
+        "description": "Deleting a HoYoLAB-only slot or a scan matched to a slot removes it from allocation, and the matched slot's observation does not reappear.",
+        "fingerprintClasses": [
+            ["1011:1"],
+            ["1011:2", "original:1011:2"],
+            [
+                "1021:5",
+                "original:physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+        ],
+        "inventoryKeys": ["1011:1"],
+        "activeEditKeys": [
+            "1011:2",
+            "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "deletedKeys": ["1011:2", "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        "availableCount": 1
+    },
+    "edited": {
+        "description": "A correction replaces only its own identity's disc; the identical equipped copy keeps its imported stats.",
+        "fingerprintClasses": [
+            [
+                "1011:5",
+                "original:physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            ],
+            ["replacement:physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+        ],
+        "inventoryKeys": [
+            "1011:5",
+            "physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "activeEditKeys": ["physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+        "deletedKeys": [],
+        "availableCount": 2
+    },
+    "slot-edit-after-scan": {
+        "description": "A deletion keyed to an Agent slot does not follow that slot to the physical disc a later scan matched there.",
+        "fingerprintClasses": [
+            [
+                "1011:2",
+                "original:1011:2",
+                "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+        ],
+        "inventoryKeys": ["physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+        "activeEditKeys": [],
+        "deletedKeys": [],
+        "availableCount": 1
+    }
+}

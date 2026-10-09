@@ -74,10 +74,15 @@ export function equippedDiscs(agents: Agent[]): DiscEntry[] {
         })),
     );
 }
-export function originalInventoryDiscs(snapshot: Snapshot): DiscEntry[] {
+// Allocatable observations by identity; `withheld` adds scanned discs held for
+// review, as `original_discs` in scripts/disc_edits.py does.
+export function originalInventoryDiscs(
+    snapshot: Snapshot,
+    withheld = false,
+): DiscEntry[] {
     const scanned =
         snapshot.discInventory?.items
-            .filter((item) => !item.needsReview)
+            .filter((item) => withheld || !item.needsReview)
             .map((item) => ({
                 key: `physical:${item.physicalId}`,
                 disc: item.disc,
@@ -104,6 +109,8 @@ export function originalInventoryDiscs(snapshot: Snapshot): DiscEntry[] {
 }
 // Observable stats and set only: scanned copies omit HoYoLAB's recommendation
 // metadata, so whole-object comparisons would treat identical discs as changed.
+// `disc_fingerprint` in scripts/storage.py must use the same fields; the
+// contract tests check both against tests/fixtures/contract/.
 export function discFingerprint(disc: Disc): string {
     const stats = (values: Stat[]) =>
         values
@@ -118,9 +125,13 @@ export function discFingerprint(disc: Disc): string {
         stats(disc.properties ?? []),
     ]);
 }
+// A disc withheld for review keeps its correction until its own stats change,
+// so the correction applies again once the disc is reconciled. Matches
+// `active_edits` in scripts/disc_edits.py, which decides which edits are saved;
+// inventoryDiscs and deletedDiscs only look up allocatable keys.
 export function activeDiscEdits(snapshot: Snapshot) {
     const originals = new Map(
-        originalInventoryDiscs(snapshot).map((entry) => [
+        originalInventoryDiscs(snapshot, true).map((entry) => [
             entry.key,
             entry.disc,
         ]),

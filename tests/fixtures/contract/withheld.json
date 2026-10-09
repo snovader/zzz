@@ -1,0 +1,128 @@
+{
+    "agents": [
+        {
+            "build": {
+                "id": 1011,
+                "name": "Agent A",
+                "discs": [
+                    {
+                        "id": 31243,
+                        "level": 12,
+                        "name": "Hormone Punk [3]",
+                        "icon": "",
+                        "rarity": "S",
+                        "main_properties": [
+                            {
+                                "name": "DEF",
+                                "type": 13103,
+                                "value": "156"
+                            }
+                        ],
+                        "properties": [
+                            {
+                                "name": "CRIT Rate",
+                                "type": 20103,
+                                "value": "4.8%"
+                            },
+                            {
+                                "name": "CRIT DMG",
+                                "type": 21103,
+                                "value": "14.4%"
+                            },
+                            {
+                                "name": "ATK",
+                                "type": 12102,
+                                "value": "3%"
+                            },
+                            {
+                                "name": "PEN",
+                                "type": 23203,
+                                "value": "18"
+                            }
+                        ],
+                        "set_effect": {
+                            "id": 31200,
+                            "name": "Hormone Punk",
+                            "owned_num": 4,
+                            "two_piece_description": "2-piece bonus",
+                            "four_piece_description": "4-piece bonus"
+                        },
+                        "position": 3
+                    }
+                ]
+            }
+        }
+    ],
+    "discInventory": {
+        "version": 1,
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "items": [
+            {
+                "physicalId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "firstSeenAt": "2026-01-02T00:00:00+00:00",
+                "lastSeenAt": "2026-01-02T00:00:00+00:00",
+                "disc": {
+                    "id": 31243,
+                    "level": 9,
+                    "name": "Hormone Punk [3]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "DEF",
+                            "type": 13103,
+                            "value": "128"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "4.8%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12102,
+                            "value": "3%",
+                            "rolls": 1
+                        },
+                        {
+                            "name": "PEN",
+                            "type": 23203,
+                            "value": "18",
+                            "rolls": 2
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31200,
+                        "name": "Hormone Punk",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    },
+                    "position": 3
+                },
+                "equipped": null,
+                "lockState": null,
+                "source": {
+                    "kind": "android-ocr",
+                    "scanId": "dddddddddddddddddddddddddddddddd",
+                    "captureId": "1111111111111111",
+                    "confidence": 0.95,
+                    "observedRolls": true
+                },
+                "needsReview": {
+                    "reason": "equipped-observation-changed",
+                    "previousAgentId": 1011,
+                    "previousSlot": 3
+                }
+            }
+        ]
+    }
+}

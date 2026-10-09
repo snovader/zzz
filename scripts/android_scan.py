@@ -29,8 +29,10 @@ import uuid
 from PIL import Image, ImageChops, ImageEnhance, ImageStat
 
 try:
+    from scripts import storage
     from scripts.import_builds import write_snapshot
 except ModuleNotFoundError:
+    import storage
     from import_builds import write_snapshot
 
 
@@ -857,15 +859,8 @@ def _near(actual: float, expected: float, percent: bool) -> bool:
 
 
 def disc_fingerprint(disc: dict) -> str:
-    payload = {
-        'set': disc['set_effect']['name'],
-        'slot': disc['position'],
-        'rarity': disc['rarity'],
-        'level': disc['level'],
-        'main': sorted((stat['type'], stat['value']) for stat in disc['main_properties']),
-        'sub': sorted((stat['type'], stat['value']) for stat in disc['properties']),
-    }
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    """`storage.disc_fingerprint` hashed to a fixed-length ID for staged session files."""
+    return hashlib.sha256(storage.disc_fingerprint(disc).encode()).hexdigest()
 
 
 def parse_observations(observations: list[dict], source: dict) -> dict:

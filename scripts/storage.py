@@ -161,7 +161,13 @@ def _inventory_disc(value, minimum_stats=3):
     return result
 
 
-def _disc_fingerprint(disc):
+def disc_fingerprint(disc):
+    """Observable identity: set name, slot, rarity, level and stat type/value pairs.
+
+    The only Python definition of which discs count as the same. `discFingerprint`
+    in src/data.ts must treat the same fields as identity; the contract tests in
+    tests/test_contract.py and tests/contract.test.mjs check both on shared fixtures.
+    """
     return json.dumps(
         {
             'set': disc['set_effect']['name'],
@@ -247,7 +253,7 @@ def validate_disc_inventory(value, agents):
         validated_disc = _inventory_disc(item['disc'])
         if equipped is not None:
             observed = equipped_discs.get((equipped['agentId'], equipped['slot']))
-            if observed is None or _disc_fingerprint(validated_disc) != _disc_fingerprint(observed):
+            if observed is None or disc_fingerprint(validated_disc) != disc_fingerprint(observed):
                 raise SnapshotError('The scanned Drive Disc does not match its equipped observation.')
         validated_item = {
             'physicalId': physical_id,
