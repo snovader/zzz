@@ -353,7 +353,10 @@ intact; optimizer trials are reset when corrections change.
 
 Drive save/restore includes corrections and deletions; older archives without
 them remain compatible. HoYoLAB refresh and partial scans preserve corrections
-while the underlying observation is unchanged. A changed source observation
+while the underlying observation is unchanged. That includes a scanned disc
+withheld for review: it stays out of allocation, the disc count and **Deleted
+discs**, and its correction or deletion applies again once it is reconciled with
+the same stats. A changed source observation
 (such as a newly scanned upgrade or replacement in a HoYoLAB-only slot) takes
 precedence: the old correction or deletion no longer applies. A new physical
 identity is independent even if its stats are identical. Archive restore restores
@@ -487,8 +490,12 @@ again; when a match changes, the scan returns to review instead of being accepte
 A later HoYoLAB refresh preserves a reviewed equipped identity only while that exact
 Agent slot still has the same observable stats. If it changed or moved, the scanned
 record is retained but withheld from optimization and shown as needing an Android
-rescan. This prevents identical-stat copies from being reassigned by arbitrary ID
-order and avoids counting an uncertain physical disc twice.
+rescan. A later refresh links a withheld record back to its previous Agent slot
+when that slot shows exactly its stats again, unless another record is linked to
+that slot or another unlinked record (withheld or in storage) has the same stats;
+those stay withheld until a rescan. This prevents identical-stat copies from
+being reassigned by arbitrary ID order and avoids counting an uncertain physical
+disc twice.
 
 If capture stops, leave the inventory still, unlock the phone, reconnect USB, approve
 debugging again if prompted, and use **Check device**. Cancellation and connection

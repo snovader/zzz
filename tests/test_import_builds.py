@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import copy
 import io
 import json
 from pathlib import Path
@@ -10,7 +11,8 @@ from unittest.mock import patch
 import genshin
 from genshin.models.zzz import ZZZPartialAgent
 from scripts import import_builds, storage
-from test_storage import fixture
+from test_storage import equipped_fixture, fixture
+import test_storage
 
 
 class FakeClient:
@@ -147,3 +149,42 @@ class ImportTests(unittest.TestCase):
                 self.assertEqual(self.connections, 0)
                 self.assertNotIn('private-test-value', stderr)
         self.assertFalse(self.latest.exists())
+
+
+class RefreshDiscInventoryTests(unittest.TestCase):
+    @staticmethod
+    def withheld(physical_id):
+        item = test_storage.StorageTests.inventory_item(physical_id)
+        item['needsReview'] = {
+            'reason': 'equipped-observation-changed',
+            'previousAgentId': 1011,
+            'previousSlot': 5,
+        }
+        return item
+
+    @staticmethod
+    def refresh(items, worn):
+        agents = equipped_fixture(worn)['agents']
+        inventory = import_builds.refresh_disc_inventory({'version': 1, 'items': items}, agents)
+        storage.validate_disc_inventory(inventory, agents)
+        return inventory['items']
+
+    def test_withheld_record_is_relinked_when_its_slot_shows_it_again(self):
+        item = self.withheld('a' * 32)
+        [relinked] = self.refresh([item], item['disc'])
+        self.assertEqual(relinked['equipped'], {'agentId': 1011, 'slot': 5, 'match': 'exact-stats'})
+        self.assertNotIn('needsReview', relinked)
+
+    def test_withheld_record_is_not_relinked_when_the_slot_could_hold_another_record(self):
+        scanned = test_storage.StorageTests.inventory_item
+        disc = scanned('a' * 32)['disc']
+        cases = [
+            ('slot shows other stats', [self.withheld('a' * 32)], {**disc, 'level': 12}),
+            ('identical withheld copies', [self.withheld('a' * 32), self.withheld('b' * 32)], disc),
+            ('identical copy in storage', [self.withheld('a' * 32), scanned('b' * 32)], disc),
+            ('slot linked to another record', [self.withheld('a' * 32), scanned('b' * 32, equipped=True)], disc),
+        ]
+        for label, items, worn in cases:
+            with self.subTest(label):
+                before = copy.deepcopy(items)
+                self.assertEqual(self.refresh(items, worn), before)

@@ -91,6 +91,26 @@ def refresh_disc_inventory(inventory: dict, agents: list[dict]) -> dict:
             'previousAgentId': prior['agentId'],
             'previousSlot': prior['slot'],
         }
+    # A withheld record returns to its previous slot only when that slot shows
+    # its exact stats again and no other unlinked record (withheld or in storage)
+    # could be the disc now worn there.
+    linked = {(i['equipped']['agentId'], i['equipped']['slot']) for i in inventory['items'] if i.get('equipped')}
+    unlinked = Counter(disc_fingerprint(i['disc']) for i in inventory['items'] if not i.get('equipped'))
+    for item in inventory['items']:
+        review = item.get('needsReview')
+        if review is None:
+            continue
+        slot = (review['previousAgentId'], review['previousSlot'])
+        current = observed.get(slot)
+        fingerprint = disc_fingerprint(item['disc'])
+        if (
+            slot not in linked
+            and current is not None
+            and disc_fingerprint(current) == fingerprint
+            and unlinked[fingerprint] == 1
+        ):
+            item['equipped'] = {'agentId': slot[0], 'slot': slot[1], 'match': 'exact-stats'}
+            item.pop('needsReview')
     return inventory
 
 
