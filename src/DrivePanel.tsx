@@ -10,7 +10,7 @@ import {
     sameHeads,
 } from './drive.ts';
 import { authorizeGoogle, prepareGoogle } from './google.ts';
-import { api } from './local-api.ts';
+import { ApiError, api } from './local-api.ts';
 import type { ImportState, Snapshot } from './types.ts';
 
 const displayDate = (value: string) =>
@@ -160,10 +160,17 @@ export function DrivePanel({
         await task('Loading saved builds…', async () => {
             const file = files.find((f) => f.id === selected);
             if (!file || !client.current || !config) return;
+            // 404: nothing imported yet. 409: the local file is unreadable or
+            // no longer valid. The server accepts a null hash only in those
+            // cases, and backs up the unusable file before replacing it.
             const before = await api<LocalExport>('/api/storage/export').catch(
                 (e) => {
-                    if (snapshot) throw e;
-                    return null;
+                    if (
+                        e instanceof ApiError &&
+                        (e.status === 404 || e.status === 409)
+                    )
+                        return null;
+                    throw e;
                 },
             );
             const archive = await client.current.download(file, config.uid);

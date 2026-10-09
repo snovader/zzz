@@ -32,6 +32,24 @@ class DisplayTests(unittest.TestCase):
             plan.update(equip_rating=grade, equip_rating_score=0)
             self.assertNotIn('hoyolabRating', public_agent(entry))
 
+    def test_malformed_retained_fields_are_ignored_instead_of_failing(self):
+        for field, bad in [('equip_plan_info', 'x'), ('equip_plan_info', ['ER_S']), ('equip_plan_info', 1),
+                           ('equip', 'x'), ('equip', 7), ('equip', {'id': 10})]:
+            entry = fixture()
+            entry['raw'][field] = bad
+            result = public_agent(entry)
+            self.assertNotIn('hoyolabRating', result)
+            self.assertEqual(result['discs'][0]['properties'][0]['name'], 'ATK')
+        for raw in ['x', [], 5]:
+            entry = fixture()
+            entry['raw'] = raw
+            result = public_agent(entry)
+            self.assertNotIn('recommendations', result)
+            self.assertIsNone(result['discs'][0]['recommendedRolls'])
+        entry = fixture()
+        entry['raw']['equip'][0]['properties'] = 'x'
+        self.assertIsNone(public_agent(entry)['discs'][0]['recommendedRolls'])
+
     def test_hoyolab_s_plus_grade_is_preserved(self):
         entry = fixture()
         entry['raw']['equip_plan_info'].update(equip_rating='ER_S_Plus', equip_rating_score=81.91)

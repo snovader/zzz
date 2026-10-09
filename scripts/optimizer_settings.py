@@ -1,5 +1,6 @@
 """Strict, versioned preferences shared by local snapshots and Drive archives."""
 import math
+import re
 
 METRICS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 232, 315, 316, 317, 318, 319, 323}
 
@@ -11,7 +12,7 @@ def validate_settings(value):
             assert type(x) in (int, float) and math.isfinite(x) and 0 <= x <= limit
             return x
         def identifier(x):
-            assert isinstance(x, str) and len(x) <= 30 and x.isdigit()
+            assert isinstance(x, str) and re.fullmatch(r'[0-9]{1,30}', x)
             return x
         profiles = {}
         assert isinstance(value['profiles'], dict) and len(value['profiles']) <= 500

@@ -1,3 +1,12 @@
+/** An error response from the local API; its message is safe to show. */
+export class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
+
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     let r: Response;
     try {
@@ -18,8 +27,9 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
         );
     const data = await r.json();
     if (!r.ok)
-        throw new Error(
+        throw new ApiError(
             data.error || 'The local importer could not complete the request.',
+            r.status,
         );
     return data;
 }

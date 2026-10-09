@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AndroidImportPanel } from './AndroidImportPanel.tsx';
+import { accountDetails, accountInitial } from './account.ts';
 import { CapNote } from './CapNote.tsx';
 import { DiscEditor, type DiscEditorMode } from './DiscEditor.tsx';
 import { DrivePanel } from './DrivePanel.tsx';
@@ -1056,7 +1057,11 @@ function App() {
             api<ImportState>('/api/import')
                 .then((s) => {
                     setState(s);
-                    if (!s.running && s.outcome === 'success') void load();
+                    if (
+                        !s.running &&
+                        (s.outcome === 'success' || s.outcome === 'warning')
+                    )
+                        void load();
                 })
                 .catch(() => {
                     setState((old) =>
@@ -1182,13 +1187,20 @@ function App() {
                         </b>
                     </div>
                     <div class='account'>
-                        <span class='avatar-initial'>S</span>
+                        <span class='avatar-initial' aria-hidden='true'>
+                            {accountInitial(snapshot?.account.nickname)}
+                        </span>
                         <div>
                             <b>
-                                {snapshot?.account.nickname ?? 'Your account'}
+                                {snapshot?.account.nickname || 'Your account'}
                             </b>
                             <span>
-                                EU · UID {snapshot?.uid ?? '1506673790'}
+                                {snapshot
+                                    ? accountDetails(
+                                          snapshot.account.server,
+                                          snapshot.uid,
+                                      )
+                                    : 'No builds imported'}
                             </span>
                         </div>
                     </div>
@@ -1254,7 +1266,7 @@ function App() {
                 {state?.message && (
                     <div
                         role='status'
-                        class={`notice ${state.outcome === 'error' ? 'error' : ''}`}
+                        class={`notice ${state.outcome === 'error' || state.outcome === 'warning' ? 'error' : ''}`}
                     >
                         {state.message}
                     </div>
