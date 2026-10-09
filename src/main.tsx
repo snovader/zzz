@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AndroidImportPanel } from './AndroidImportPanel.tsx';
 import { accountDetails, accountInitial } from './account.ts';
+import { BrandMark } from './BrandMark.tsx';
 import { CapNote } from './CapNote.tsx';
 import { DiscEditor, type DiscEditorMode } from './DiscEditor.tsx';
 import { DrivePanel } from './DrivePanel.tsx';
@@ -26,7 +27,7 @@ import {
     type DiscAgentMatch,
     inventoryRecommendations,
 } from './inventory-recommendations.ts';
-import { api } from './local-api.ts';
+import { ApiError, api } from './local-api.ts';
 import { Optimizer } from './OptimizerPanel.tsx';
 import type { Profile } from './optimizer.ts';
 import { BuildRatings, DiscRating } from './RatingPanel.tsx';
@@ -36,6 +37,7 @@ import {
     recommendedProfile,
     recommendedProfiles,
 } from './recommendations.ts';
+import { findAgent, parseRoute, routePath } from './route.ts';
 import type { Agent, Disc, ImportState, Snapshot, Stat } from './types.ts';
 import { registerBuildTools } from './webmcp.ts';
 import { type View, workspace } from './workspace.ts';
@@ -83,6 +85,8 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
             'M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 18 17',
         arrow: 'm9 5 7 7-7 7',
         close: 'm6 6 12 12M6 18 18 6',
+        optimize:
+            'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
     };
     return (
         <svg
@@ -743,6 +747,7 @@ function AgentDetail({
     );
 }
 
+const DISC_PAGE = 48;
 function Inventory({
     snapshot,
     profiles,
@@ -772,6 +777,24 @@ function Inventory({
         [...matches].filter(([, agents]) => agents.length).map(([key]) => key),
     );
     const visible = sortDiscs(filterDiscs(entries, filters, recommendedKeys));
+    // Render cards in pages: a full inventory is hundreds of cards. More load
+    // as the end of the grid nears, or from the button.
+    const [limit, setLimit] = useState(DISC_PAGE);
+    useEffect(() => setLimit(DISC_PAGE), [filters]);
+    const moreRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const node = moreRef.current;
+        if (!node || typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(
+            (seen) => {
+                if (seen.some((e) => e.isIntersecting))
+                    setLimit((n) => n + DISC_PAGE);
+            },
+            { rootMargin: '800px 0px' },
+        );
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [limit, visible.length]);
     const sets = [
         ...new Map(
             entries.map(({ disc }) => [
@@ -918,7 +941,7 @@ function Inventory({
             </div>
             {visible.length ? (
                 <div class='inventory-grid'>
-                    {visible.map((entry) => {
+                    {visible.slice(0, limit).map((entry) => {
                         const { key, disc, wearer } = entry;
                         return (
                             <DiscCard
@@ -947,6 +970,16 @@ function Inventory({
                             />
                         );
                     })}
+                    {visible.length > limit && (
+                        <div class='inventory-more' ref={moreRef}>
+                            <button
+                                type='button'
+                                onClick={() => setLimit((n) => n + DISC_PAGE)}
+                            >
+                                Show more discs ({visible.length - limit} left)
+                            </button>
+                        </div>
+                    )}
                 </div>
             ) : (
                 <div class='empty-state'>
@@ -1005,13 +1038,48 @@ function Inventory({
 function App() {
     const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
     const [loadError, setLoadError] = useState('');
+    // No builds imported yet: onboarding rather than an error.
+    const [noBuilds, setNoBuilds] = useState(false);
     const [state, setState] = useState<ImportState | null>(null);
     const [selected, setSelected] = useState<number | null>(null);
     const [query, setQuery] = useState('');
     const [role, setRole] = useState('');
     const [equipment, setEquipment] = useState('');
-    const [view, setView] = useState<View>('agents');
+    const [view, setView] = useState<View>(
+        () => parseRoute(location.pathname).view,
+    );
+    // An /agents/<slug> link waits for the builds before it can be resolved.
+    const linkedAgent = useRef(parseRoute(location.pathname).agent);
     const refreshInFlight = useRef(false);
+    function navigate(next: View, agentId: number | null = null) {
+        if (agentId !== null) setSelected(agentId);
+        setView(next);
+        const agent =
+            agentId === null
+                ? null
+                : snapshot?.agents.find((a) => a.id === agentId);
+        const path = routePath(next, agent);
+        if (location.pathname !== path) history.pushState(null, '', path);
+    }
+    function showAgent(id: number) {
+        navigate('agents', id);
+        setQuery('');
+        setRole('');
+        setEquipment('');
+    }
+    useEffect(() => {
+        const onPop = () => {
+            const route = parseRoute(location.pathname);
+            setView(route.view);
+            const agent =
+                route.agent && snapshot
+                    ? findAgent(snapshot.agents, route.agent)
+                    : undefined;
+            if (agent) setSelected(agent.id);
+        };
+        addEventListener('popstate', onPop);
+        return () => removeEventListener('popstate', onPop);
+    }, [snapshot]);
     // Keys the optimizer so trials and search results never outlive the
     // inventory identities they reference (an accepted scan replaces them).
     const inventory = useMemo(
@@ -1019,29 +1087,32 @@ function App() {
         [snapshot],
     );
     useEffect(() => {
-        if (snapshot)
-            return registerBuildTools(snapshot, (id) => {
-                setSelected(id);
-                setView('agents');
-                setQuery('');
-                setRole('');
-                setEquipment('');
-            });
+        if (snapshot) return registerBuildTools(snapshot, showAgent);
     }, [snapshot]);
     async function load(rethrow = false) {
         try {
             const s = await api<Snapshot>('/api/builds');
             setSnapshot(s);
             setLoadError('');
+            setNoBuilds(false);
+            const linked = linkedAgent.current
+                ? findAgent(s.agents, linkedAgent.current)?.id
+                : undefined;
+            linkedAgent.current = null;
             setSelected((old) =>
-                s.agents.some((a) => a.id === old)
-                    ? old
-                    : (s.agents.find((a) => a.discs.length === 6)?.id ??
-                      s.agents[0]?.id ??
-                      null),
+                linked !== undefined
+                    ? linked
+                    : s.agents.some((a) => a.id === old)
+                      ? old
+                      : (s.agents.find((a) => a.discs.length === 6)?.id ??
+                        s.agents[0]?.id ??
+                        null),
             );
         } catch (e) {
-            setLoadError((e as Error).message);
+            if (e instanceof ApiError && e.status === 404) {
+                setNoBuilds(true);
+                setLoadError('');
+            } else setLoadError((e as Error).message);
             if (rethrow) throw e;
         }
     }
@@ -1128,27 +1199,29 @@ function App() {
                       : a.discs.length === 0)),
     );
     const agent = agents.find((a) => a.id === selected);
-    const shown = workspace(view, snapshot, loadError);
+    const shown = workspace(view, snapshot, loadError || noBuilds);
     return (
         <div class='app-shell'>
             <aside class='rail'>
                 <a
                     class='brand'
                     href='/'
-                    aria-label='Drive home'
+                    aria-label='Sixth Slot home'
                     onClick={(e) => {
                         e.preventDefault();
-                        setView('agents');
+                        navigate('agents');
                     }}
                 >
-                    <Icon name='disc' size={32} />
-                    <b>DRIVE</b>
+                    <BrandMark size={34} />
+                    <b>
+                        <span>SIXTH</span> <span>SLOT</span>
+                    </b>
                 </a>
                 <nav aria-label='Main navigation'>
                     <button
                         type='button'
                         class={view === 'agents' ? 'active' : ''}
-                        onClick={() => setView('agents')}
+                        onClick={() => navigate('agents', selected)}
                         aria-pressed={view === 'agents'}
                     >
                         <Icon name='agents' />
@@ -1157,7 +1230,7 @@ function App() {
                     <button
                         type='button'
                         class={view === 'discs' ? 'active' : ''}
-                        onClick={() => setView('discs')}
+                        onClick={() => navigate('discs')}
                         aria-pressed={view === 'discs'}
                     >
                         <Icon name='disc' />
@@ -1166,17 +1239,17 @@ function App() {
                     <button
                         type='button'
                         class={view === 'optimizer' ? 'active' : ''}
-                        onClick={() => setView('optimizer')}
+                        onClick={() => navigate('optimizer')}
                         aria-pressed={view === 'optimizer'}
                     >
-                        <Icon name='agents' />
+                        <Icon name='optimize' />
                         <span>Optimize</span>
                     </button>
                 </nav>
                 <span class='rail-bottom'>
-                    ZZZ
+                    FOR
                     <br />
-                    BUILD ARCHIVE
+                    ZZZ
                 </span>
             </aside>
             <div class='workspace'>
@@ -1302,16 +1375,17 @@ function App() {
                 {shown === 'loading' ? (
                     <div class='loading'>Loading your equipped builds…</div>
                 ) : shown === 'onboarding' ? (
-                    <div class='empty-state'>
-                        <Icon name='disc' size={38} />
-                        <h3>No builds imported yet</h3>
+                    <div class='empty-state onboarding'>
+                        <BrandMark size={44} />
+                        <h3>
+                            {noBuilds
+                                ? 'Import your builds to get started'
+                                : 'Your builds could not be loaded'}
+                        </h3>
                         <p>
-                            {view === 'optimizer'
-                                ? 'Optimization needs'
-                                : 'Your disc inventory needs'}{' '}
-                            an imported snapshot. Use Refresh builds to import
-                            from HoYoLAB, or load a saved version from Google
-                            Drive.
+                            {noBuilds
+                                ? 'Use Refresh builds to import your agents from HoYoLAB, or load a save from Google Drive.'
+                                : 'Check the message above, then retry.'}
                         </p>
                     </div>
                 ) : shown === 'optimizer' ? null : shown === 'agents' ? (
@@ -1384,7 +1458,7 @@ function App() {
                                     <button
                                         type='button'
                                         class={`agent-row ${selected === a.id ? 'selected' : ''}`}
-                                        onClick={() => setSelected(a.id)}
+                                        onClick={() => navigate('agents', a.id)}
                                         aria-pressed={selected === a.id}
                                         key={a.id}
                                     >
@@ -1472,11 +1546,7 @@ function App() {
                                 importing={!!state?.running}
                                 profiles={recommendedProfiles(snapshot)}
                                 onAgent={(id) => {
-                                    setSelected(id);
-                                    setView('agents');
-                                    setQuery('');
-                                    setRole('');
-                                    setEquipment('');
+                                    showAgent(id);
                                     window.scrollTo({ top: 0 });
                                 }}
                             />
@@ -1485,14 +1555,10 @@ function App() {
                 )}
                 <footer>
                     <span>
-                        ZENLESS ZONE ZERO <b> / </b> PERSONAL BUILD ARCHIVE
+                        SIXTH SLOT <b> / </b> DRIVE DISC OPTIMIZER FOR ZENLESS
+                        ZONE ZERO
                     </span>
-                    <span>
-                        {snapshot?.discInventory
-                            ? 'Accepted Android inventory + equipped builds'
-                            : 'Equipped items only'}{' '}
-                        · {snapshot?.summary.bangboos ?? '—'} Bangboos imported
-                    </span>
+                    <span>Fan-made. Not affiliated with HoYoverse.</span>
                 </footer>
             </div>
         </div>

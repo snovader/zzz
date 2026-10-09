@@ -78,9 +78,9 @@ export function discQuality(agent: Agent, disc: Disc, profile?: Profile) {
         disc.rarity === 'S' && ceiling > 0 && known
             ? Math.min(100, (100 * points) / ceiling)
             : null;
-    // Band at the displayed precision, so float noise such as 49.99999999999999
-    // cannot grade a disc below the score it shows.
-    const banded = score === null ? null : Math.round(score * 100) / 100;
+    // Band the whole number shown in the badge, so float noise such as
+    // 49.99999999999999 cannot grade a disc below the score it shows.
+    const banded = score === null ? null : Math.round(score);
     const grade =
         banded === null || disc.level < 15
             ? null
@@ -97,7 +97,7 @@ export function discQuality(agent: Agent, disc: Disc, profile?: Profile) {
         disc.rarity !== 'S'
             ? 'Only S-rank discs are rated in this version.'
             : !ceiling
-              ? 'Choose positive disc-rating weights in Compare.'
+              ? 'Choose positive disc-rating weights in Optimize › Advanced.'
               : !known
                 ? 'Complete, consistent substat roll metadata is unavailable.'
                 : null;
