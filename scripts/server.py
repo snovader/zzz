@@ -73,6 +73,13 @@ def run_import():
             STATE.update(running=False, outcome=outcome, message=message, finishedAt=datetime.now(timezone.utc).isoformat())
 
 
+def commit_scan(snapshot):
+    """Validate and store an accepted Android scan; raises before any write."""
+    validated = storage.validate_snapshot(snapshot, storage.config()['uid'])
+    write_snapshot(ROOT / 'data/latest.json', json.dumps(validated, ensure_ascii=False, indent=2) + '\n')
+    return validated
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -146,13 +153,20 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == '/api/discs/editor':
             self.reply(200, disc_edits.editor_catalog())
         elif self.path == '/api/android/status':
-            self.reply(200, android_scan.scanner_status())
+            try:
+                self.reply(200, android_scan.scanner_status())
+            except android_scan.AndroidScanError as error:
+                self.reply(503, {'error': str(error)})
+            except Exception:
+                self.reply(500, {'error': 'The Android scanner status could not be read. Check device and retry.'})
         elif re.fullmatch(r'/api/android/sessions/[a-f0-9]{32}', self.path):
             try:
                 session_id = self.path.rsplit('/', 1)[-1]
                 self.reply(200, android_scan.public_session(android_scan._load_session(session_id)))
             except android_scan.AndroidScanError as error:
                 self.reply(404, {'error': str(error)})
+            except Exception:
+                self.reply(500, {'error': 'The Android scan session could not be read.'})
         elif match := re.fullmatch(
                 r'/api/android/scans/([a-f0-9]{32})/captures/([a-f0-9]{16})\.png', self.path):
             try:
@@ -174,48 +188,48 @@ class Handler(BaseHTTPRequestHandler):
         if android_path:
             try:
                 body = self.body()
-                with LOCK:
-                    if STATE['running']:
-                        return self.reply(409, {'error': 'Wait for the HoYoLAB import to finish before scanning.'})
-                source = json.loads((ROOT / 'data/latest.json').read_text())
-                if self.path == '/api/android/sessions':
-                    session = android_scan.create_session(
-                        body['serial'], body.get('scope', 'all'), body.get('filters', ''), source,
-                        body.get('mode', 'manual-selection'),
-                    )
-                    if session['scope']['mode'] == 'automatic-2340x1080':
-                        Thread(
-                            target=android_scan.run_automatic_scan,
-                            args=(session['id'], source),
-                            daemon=True,
-                        ).start()
+                parts = self.path.split('/')
+                action = parts[5] if len(parts) > 5 else 'create'
+                if action == 'cancel':
+                    session = android_scan.cancel_session(parts[4])
+                elif action == 'review':
+                    session = android_scan.review_item(parts[4], body['captureId'], body['decision'])
+                elif action == 'accept':
+                    # The import check, stale-snapshot comparison, validation,
+                    # and write all happen in one LOCK hold.
+                    with LOCK:
+                        if STATE['running']:
+                            return self.reply(409, {'error': 'Wait for the HoYoLAB import to finish before scanning.'})
+                        current = storage.export_snapshot()
+                        accepted = android_scan.accept_session(
+                            parts[4], json.loads(current['payload']), current['hash'], commit_scan)
+                    session = accepted['session']
                 else:
-                    parts = self.path.split('/')
-                    session_id, action = parts[4], parts[5]
+                    with LOCK:
+                        if STATE['running']:
+                            return self.reply(409, {'error': 'Wait for the HoYoLAB import to finish before scanning.'})
+                    current = storage.export_snapshot()
+                    source = json.loads(current['payload'])
                     if action == 'capture':
-                        session = android_scan.capture_item(session_id, source)
-                    elif action == 'review':
-                        session = android_scan.review_item(
-                            session_id, body['captureId'], body['decision'], source)
-                    elif action == 'cancel':
-                        session = android_scan.cancel_session(session_id)
+                        session = android_scan.capture_item(parts[4], source, current['hash'])
                     else:
-                        with LOCK:
-                            current = storage.export_snapshot()
-                            if current['hash'] != body.get('expectedHash'):
-                                return self.reply(409, {'error': 'Builds changed during the scan. Reload and review it again.'})
-                            accepted = android_scan.accept_session(session_id, json.loads(current['payload']))
-                            validated = storage.validate_snapshot(accepted['snapshot'], storage.config()['uid'])
-                            write_snapshot(
-                                ROOT / 'data/latest.json',
-                                json.dumps(validated, ensure_ascii=False, indent=2) + '\n',
-                            )
-                        session = accepted['session']
-                return self.reply(200 if self.path != '/api/android/sessions' else 201, session)
+                        session = android_scan.create_session(
+                            body['serial'], body.get('scope', 'all'), body.get('filters', ''), source,
+                            body.get('mode', 'manual-selection'), source_hash=current['hash'],
+                        )
+                        if session['scope']['mode'] == 'automatic-2340x1080':
+                            Thread(
+                                target=android_scan.run_automatic_scan,
+                                args=(session['id'], source, current['hash']),
+                                daemon=True,
+                            ).start()
+                return self.reply(201 if action == 'create' else 200, session)
             except FileNotFoundError:
                 return self.reply(404, {'error': 'Import your HoYoLAB builds before scanning Android inventory.'})
             except android_scan.AndroidScanError as error:
                 return self.reply(409, {'error': str(error)})
+            except storage.SnapshotError as error:
+                return self.reply(422, {'error': str(error)})
             except (KeyError, TypeError, ValueError):
                 return self.reply(422, {'error': 'The Android scan request is invalid.'})
             except Exception:

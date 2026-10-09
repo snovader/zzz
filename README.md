@@ -405,7 +405,8 @@ For manual capture, select one disc in ZZZ, wait for its detail panel, then use
 requires the detail area to stabilize, retains the accepted source frame, and runs
 local OCR. Compare the extracted set, slot, rank, level, main stat, substats, and
 observed roll counts with the screenshot. Invalid values are rejected rather than
-corrected silently. Where a scan could be an existing physical disc or an equipped
+corrected silently, including substat counts or roll totals that a disc of that
+level and rank cannot have. Where a scan could be an existing physical disc or an equipped
 HoYoLAB observation, choose the identity explicitly. Nothing enters the optimizer
 until **Accept validated discs** is used.
 
@@ -429,10 +430,24 @@ Repeat scans merge by default:
 
 - **New** keeps a separate physical disc even when its stats equal another copy.
 - **Update existing** retains that physical ID, covering upgrades or corrected OCR.
+  It is offered for exact matches, for records of the same set, slot, and rarity
+  that could be an earlier state of the capture (lower or equal level, a subset of
+  its substats, and no fewer rolls on any of them), and for records withheld for
+  review. Only a single exact match is chosen automatically. An upgraded record
+  whose HoYoLAB observation still shows the old stats is withheld until the next
+  refresh and rescan rather than counted twice.
 - **Match Agent slot** reconciles a scanned disc with an equipped HoYoLAB observation.
 - Missing items are never removed by a manual or otherwise partial scan. A verified
   complete automatic scan removes older physical records that were not observed in
-  the accepted result.
+  the accepted result and reports how many it removed. Excluding any of its
+  captures makes the merge partial.
+- When two captures claim the same physical record or equipped Agent slot (for
+  example identical copies, one equipped and one in storage), both go to review.
+
+Acceptance validates the merged archive and writes it before the scan is marked
+accepted, so a rejected result stays available to fix and accept again. If builds
+changed during the scan, captures matched against the older builds are matched
+again; when a match changes, the scan returns to review instead of being accepted.
 
 A later HoYoLAB refresh preserves a reviewed equipped identity only while that exact
 Agent slot still has the same observable stats. If it changed or moved, the scanned
@@ -442,7 +457,9 @@ order and avoids counting an uncertain physical disc twice.
 
 If capture stops, leave the inventory still, unlock the phone, reconnect USB, approve
 debugging again if prompted, and use **Check device**. Cancellation and connection
-loss preserve the active inventory. A cancelled session's local screenshots remain
+loss preserve the active inventory. Cancelling stops automatic traversal before its
+next tap or scroll. A reviewing or failed scan can be discarded; **Start another
+scan** sets a scan aside without reopening it automatically. A cancelled session's local screenshots remain
 available for review. If OCR is uncertain, exclude that result, select the disc again,
 and recapture it. Changing ZZZ language, orientation, UI scale, HDR/filter settings,
 or layout is outside the currently supported profile.
