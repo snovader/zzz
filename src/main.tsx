@@ -3,7 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AndroidImportPanel } from './AndroidImportPanel.tsx';
 import { accountDetails, accountInitial } from './account.ts';
 import { BrandMark } from './BrandMark.tsx';
+import { backend } from './backend.ts';
+import {
+    clearStored,
+    onStoredChange,
+    readStored,
+    restorePrevious,
+} from './browser-store.ts';
 import { CapNote } from './CapNote.tsx';
+import { downloadBackup, ImportButton } from './DataControls.tsx';
 import { DiscEditor, type DiscEditorMode } from './DiscEditor.tsx';
 import { DrivePanel } from './DrivePanel.tsx';
 import type { DiscEntry } from './data.ts';
@@ -750,12 +758,15 @@ function AgentDetail({
 const DISC_PAGE = 48;
 function Inventory({
     snapshot,
+    editable,
     profiles,
     onAgent,
     onReload,
     importing,
 }: {
     snapshot: Snapshot;
+    /** Edit, delete and restore need the local API's disc rules. */
+    editable: boolean;
     profiles?: Record<string, Profile>;
     onAgent: (id: number) => void;
     onReload: () => Promise<void>;
@@ -951,11 +962,20 @@ function Inventory({
                                 edited={entry.edited}
                                 agentMatches={matches.get(key)}
                                 onAgentMatch={onAgent}
-                                onEdit={() =>
-                                    setEditor({ entry, mode: 'edit' })
+                                onEdit={
+                                    editable
+                                        ? () =>
+                                              setEditor({ entry, mode: 'edit' })
+                                        : undefined
                                 }
-                                onDelete={() =>
-                                    setEditor({ entry, mode: 'delete' })
+                                onDelete={
+                                    editable
+                                        ? () =>
+                                              setEditor({
+                                                  entry,
+                                                  mode: 'delete',
+                                              })
+                                        : undefined
                                 }
                                 actionsDisabled={importing}
                                 wearer={wearer ?? undefined}
@@ -1009,15 +1029,17 @@ function Inventory({
                                 {entry.wearer?.name ?? 'Unequipped'} · ID …
                                 {entry.key.slice(-8)}
                             </span>
-                            <button
-                                type='button'
-                                disabled={importing}
-                                onClick={() =>
-                                    setEditor({ entry, mode: 'restore' })
-                                }
-                            >
-                                Restore
-                            </button>
+                            {editable && (
+                                <button
+                                    type='button'
+                                    disabled={importing}
+                                    onClick={() =>
+                                        setEditor({ entry, mode: 'restore' })
+                                    }
+                                >
+                                    Restore
+                                </button>
+                            )}
                         </div>
                     ))}
                 </details>
@@ -1041,6 +1063,12 @@ function App() {
     // No builds imported yet: onboarding rather than an error.
     const [noBuilds, setNoBuilds] = useState(false);
     const [state, setState] = useState<ImportState | null>(null);
+    // Outcome of importing, undoing or removing builds saved in this browser.
+    const [dataNotice, setDataNotice] = useState<{
+        text: string;
+        error?: boolean;
+        undo?: boolean;
+    } | null>(null);
     const [selected, setSelected] = useState<number | null>(null);
     const [query, setQuery] = useState('');
     const [role, setRole] = useState('');
@@ -1089,24 +1117,31 @@ function App() {
     useEffect(() => {
         if (snapshot) return registerBuildTools(snapshot, showAgent);
     }, [snapshot]);
+    function show(s: Snapshot | null) {
+        setSnapshot(s);
+        setLoadError('');
+        setNoBuilds(!s);
+        if (!s) return;
+        const linked = linkedAgent.current
+            ? findAgent(s.agents, linkedAgent.current)?.id
+            : undefined;
+        linkedAgent.current = null;
+        setSelected((old) =>
+            linked !== undefined
+                ? linked
+                : s.agents.some((a) => a.id === old)
+                  ? old
+                  : (s.agents.find((a) => a.discs.length === 6)?.id ??
+                    s.agents[0]?.id ??
+                    null),
+        );
+    }
     async function load(rethrow = false) {
         try {
-            const s = await api<Snapshot>('/api/builds');
-            setSnapshot(s);
-            setLoadError('');
-            setNoBuilds(false);
-            const linked = linkedAgent.current
-                ? findAgent(s.agents, linkedAgent.current)?.id
-                : undefined;
-            linkedAgent.current = null;
-            setSelected((old) =>
-                linked !== undefined
-                    ? linked
-                    : s.agents.some((a) => a.id === old)
-                      ? old
-                      : (s.agents.find((a) => a.discs.length === 6)?.id ??
-                        s.agents[0]?.id ??
-                        null),
+            show(
+                backend === 'browser'
+                    ? ((await readStored())?.snapshot ?? null)
+                    : await api<Snapshot>('/api/builds'),
             );
         } catch (e) {
             if (e instanceof ApiError && e.status === 404) {
@@ -1118,6 +1153,7 @@ function App() {
     }
     useEffect(() => {
         void load();
+        if (backend === 'browser') return onStoredChange(() => void load());
         api<ImportState>('/api/import')
             .then(setState)
             .catch(() =>
@@ -1126,6 +1162,42 @@ function App() {
                 ),
             );
     }, []);
+    function imported(s: Snapshot) {
+        show(s);
+        const discs = s.summary.discs;
+        setDataNotice({
+            text: `Imported ${s.agents.length} agents${discs ? ` and ${discs} discs` : ''}.`,
+            undo: true,
+        });
+    }
+    async function undoImport() {
+        try {
+            const previous = await restorePrevious();
+            if (!previous) await clearStored();
+            show(previous?.snapshot ?? null);
+            setDataNotice({ text: 'Import undone.' });
+        } catch (e) {
+            setDataNotice({ text: (e as Error).message, error: true });
+        }
+    }
+    async function removeData() {
+        if (
+            !confirm(
+                'Remove your builds and preferences from this browser? Download a backup first if you want to keep them.',
+            )
+        )
+            return;
+        try {
+            await clearStored();
+            show(null);
+            setDataNotice({
+                text: 'Your builds were removed from this browser.',
+            });
+        } catch (e) {
+            setDataNotice({ text: (e as Error).message, error: true });
+        }
+    }
+    const importFailed = (text: string) => setDataNotice({ text, error: true });
     useEffect(() => {
         if (!state?.running) return;
         const timer = setInterval(() => {
@@ -1304,43 +1376,93 @@ function App() {
                     </div>
                     <div class='sync'>
                         <div>
-                            <span class='sync-label'>LOCAL SNAPSHOT</span>
+                            <span class='sync-label'>
+                                {backend === 'browser'
+                                    ? 'SAVED IN THIS BROWSER'
+                                    : 'LOCAL SNAPSHOT'}
+                            </span>
                             <time dateTime={snapshot?.completedAt}>
                                 {snapshot
                                     ? `Imported ${date(snapshot.completedAt)}`
                                     : 'No import loaded'}
                             </time>
                         </div>
-                        <button
-                            type='button'
-                            class='primary'
-                            disabled={state?.running}
-                            onClick={refresh}
-                        >
-                            <span class={state?.running ? 'spin' : ''}>
-                                <Icon name='refresh' size={17} />
-                            </span>
-                            {state?.running ? 'Importing…' : 'Refresh builds'}
-                        </button>
+                        {snapshot && (
+                            <button
+                                type='button'
+                                class='secondary'
+                                onClick={() => downloadBackup(snapshot)}
+                            >
+                                Back up
+                            </button>
+                        )}
+                        {backend === 'browser' ? (
+                            snapshot && (
+                                <ImportButton
+                                    className='primary'
+                                    label='Import'
+                                    onImported={imported}
+                                    onError={importFailed}
+                                />
+                            )
+                        ) : (
+                            <button
+                                type='button'
+                                class='primary'
+                                disabled={state?.running}
+                                onClick={refresh}
+                            >
+                                <span class={state?.running ? 'spin' : ''}>
+                                    <Icon name='refresh' size={17} />
+                                </span>
+                                {state?.running
+                                    ? 'Importing…'
+                                    : 'Refresh builds'}
+                            </button>
+                        )}
                     </div>
                 </div>
                 <div class='mobile-import-time'>
                     <time dateTime={snapshot?.completedAt}>
                         {snapshot
-                            ? `Local snapshot · Imported ${date(snapshot.completedAt)}`
+                            ? `${backend === 'browser' ? 'Saved in this browser' : 'Local snapshot'} · Imported ${date(snapshot.completedAt)}`
                             : 'No import loaded'}
                     </time>
                 </div>
-                <DrivePanel
-                    snapshot={snapshot}
-                    importing={!!state?.running}
-                    onRestore={load}
-                />
-                <AndroidImportPanel
-                    snapshot={snapshot}
-                    importing={!!state?.running}
-                    onAccept={load}
-                />
+                {backend === 'local' && (
+                    <>
+                        <DrivePanel
+                            snapshot={snapshot}
+                            importing={!!state?.running}
+                            onRestore={load}
+                        />
+                        <AndroidImportPanel
+                            snapshot={snapshot}
+                            importing={!!state?.running}
+                            onAccept={load}
+                        />
+                    </>
+                )}
+                {dataNotice && (
+                    <div
+                        role={dataNotice.error ? 'alert' : 'status'}
+                        class={`notice ${dataNotice.error ? 'error' : ''}`}
+                    >
+                        {dataNotice.text}{' '}
+                        {dataNotice.undo && (
+                            <button type='button' onClick={undoImport}>
+                                Undo
+                            </button>
+                        )}
+                        <button
+                            type='button'
+                            aria-label='Dismiss'
+                            onClick={() => setDataNotice(null)}
+                        >
+                            <Icon name='close' size={14} />
+                        </button>
+                    </div>
+                )}
                 {state?.message && (
                     <div
                         role='status'
@@ -1382,11 +1504,32 @@ function App() {
                                 ? 'Import your builds to get started'
                                 : 'Your builds could not be loaded'}
                         </h3>
-                        <p>
-                            {noBuilds
-                                ? 'Use Refresh builds to import your agents from HoYoLAB, or load a save from Google Drive.'
-                                : 'Check the message above, then retry.'}
-                        </p>
+                        {!noBuilds ? (
+                            <p>Check the message above, then retry.</p>
+                        ) : backend === 'browser' ? (
+                            <>
+                                <p>
+                                    Sixth Slot keeps your builds in this
+                                    browser. Choose a Sixth Slot backup file to
+                                    begin.
+                                </p>
+                                <ImportButton
+                                    className='primary'
+                                    label='Choose backup file'
+                                    onImported={imported}
+                                    onError={importFailed}
+                                />
+                                <p class='muted'>
+                                    Using the local app? Its Back up button
+                                    creates this file.
+                                </p>
+                            </>
+                        ) : (
+                            <p>
+                                Use Refresh builds to import your agents from
+                                HoYoLAB, or load a save from Google Drive.
+                            </p>
+                        )}
                     </div>
                 ) : shown === 'optimizer' ? null : shown === 'agents' ? (
                     <div class='build-layout'>
@@ -1542,6 +1685,7 @@ function App() {
                         <ErrorBoundary label='Discs' resetKey={inventory}>
                             <Inventory
                                 snapshot={snapshot}
+                                editable={backend === 'local'}
                                 onReload={() => load(true)}
                                 importing={!!state?.running}
                                 profiles={recommendedProfiles(snapshot)}
@@ -1558,7 +1702,21 @@ function App() {
                         SIXTH SLOT <b> / </b> DRIVE DISC OPTIMIZER FOR ZENLESS
                         ZONE ZERO
                     </span>
-                    <span>Fan-made. Not affiliated with HoYoverse.</span>
+                    <span>
+                        Fan-made. Not affiliated with HoYoverse.
+                        {backend === 'browser' && snapshot && (
+                            <>
+                                {' '}
+                                <button
+                                    type='button'
+                                    class='text-button'
+                                    onClick={removeData}
+                                >
+                                    Remove my builds from this browser
+                                </button>
+                            </>
+                        )}
+                    </span>
                 </footer>
             </div>
         </div>

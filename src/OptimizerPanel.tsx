@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CapControls } from './CapControls.tsx';
 import { clean, inventoryDiscs, statName } from './data.ts';
-import type { LocalExport } from './drive.ts';
-import { api } from './local-api.ts';
 import type { OptimizerSettings, Profile } from './optimizer.ts';
 import {
     blankRule,
@@ -19,12 +17,17 @@ import {
     presentKeys,
     setCounts,
 } from './optimizer.ts';
+import {
+    loadPreferences,
+    savedMessage,
+    savePreferences,
+} from './preferences.ts';
 import { QuickOptimize } from './QuickOptimize.tsx';
 import { RatingControls } from './RatingPanel.tsx';
 import { RosterOptimize } from './RosterOptimize.tsx';
 import { recommendedProfile } from './recommendations.ts';
 import { SearchPanel } from './SearchPanel.tsx';
-import type { Agent, ImportState, Snapshot } from './types.ts';
+import type { Agent, Snapshot } from './types.ts';
 
 const format = (value: number | null, percent = false) =>
     value === null
@@ -67,13 +70,11 @@ export function Optimizer({
         setSettings(snapshot.optimizer ?? emptySettings());
         setDirty(false);
         setBaseHash('');
-        api<LocalExport>('/api/storage/export')
-            .then((result) => {
-                if (active && result.importedAt === snapshot.completedAt) {
-                    setBaseHash(result.hash);
-                    setSettings(
-                        JSON.parse(result.payload).optimizer ?? emptySettings(),
-                    );
+        loadPreferences(snapshot)
+            .then((saved) => {
+                if (active && saved) {
+                    setBaseHash(saved.version);
+                    setSettings(saved.settings);
                 }
             })
             .catch((e) => active && setError(e.message));
@@ -164,20 +165,10 @@ export function Optimizer({
         setError('');
         setMessage('');
         try {
-            const status = await api<ImportState>('/api/import');
-            await api('/api/optimizer', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Import-Token': status.token,
-                },
-                body: JSON.stringify({ settings, expectedHash: baseHash }),
-            });
+            await savePreferences(settings, baseHash);
             await onSave();
             setDirty(false);
-            setMessage(
-                'Preferences saved locally. Use Save builds to Drive to back them up with your builds.',
-            );
+            setMessage(savedMessage);
         } catch (e) {
             setError((e as Error).message);
         } finally {
