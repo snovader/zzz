@@ -1,4 +1,4 @@
-import type { AndroidScanSession } from './types.ts';
+import type { AndroidScanSession, AndroidStatus } from './types.ts';
 
 export const SAVED_SESSION_KEY = 'zzz-android-scan-session';
 const DISMISSED_KEY = 'zzz-android-scan-dismissed';
@@ -54,4 +54,36 @@ export function replacesInventory(session: AndroidScanSession) {
 /** Whether a capture may be included without first being recaptured. */
 export function canInclude(item: AndroidScanSession['items'][number]) {
     return item.disc !== null && item.issues.length === 0;
+}
+
+/** Why the phone cannot start a scan or capture a disc right now. */
+export type PhoneBlocker =
+    | 'checking'
+    | 'adb-missing'
+    | 'unauthorized'
+    | 'disconnected'
+    | 'ocr';
+
+export function phoneBlocker(
+    status: AndroidStatus | null,
+): PhoneBlocker | null {
+    if (!status) return 'checking';
+    if (!status.adb.installed) return 'adb-missing';
+    if (status.devices.some((item) => item.state === 'unauthorized'))
+        return 'unauthorized';
+    if (!status.devices.some((item) => item.state === 'device'))
+        return 'disconnected';
+    if (!status.ocr.ready) return 'ocr';
+    return null;
+}
+
+/**
+ * Manual capture is the only session action that needs the phone and OCR;
+ * reviewing, accepting and discarding work while it is disconnected.
+ */
+export function canCapture(
+    session: AndroidScanSession,
+    status: AndroidStatus | null,
+) {
+    return session.status === 'capturing' && phoneBlocker(status) === null;
 }

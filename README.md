@@ -492,7 +492,9 @@ order and avoids counting an uncertain physical disc twice.
 
 If capture stops, leave the inventory still, unlock the phone, reconnect USB, approve
 debugging again if prompted, and use **Check device**. Cancellation and connection
-loss preserve the active inventory. Cancelling stops automatic traversal before its
+loss preserve the active inventory. An existing scan can be reviewed, accepted, or
+discarded while the phone is disconnected; only **Capture selected disc** and starting
+a new scan wait for it. Cancelling stops automatic traversal before its
 next tap or scroll. A reviewing or failed scan can be discarded; **Start another
 scan** sets a scan aside without reopening it automatically. A cancelled session's local screenshots remain
 available for review. If OCR is uncertain, exclude that result, select the disc again,

@@ -596,30 +596,55 @@ def _number_token(value: str) -> tuple[float, bool, str] | None:
     return number, percent, formatted
 
 
-def _parse_stat(line: str) -> dict | None:
+UPGRADE_MARKER = re.compile(r'\s*\+\s*([0-5])\b')
+
+
+def _stat_label(line: str) -> tuple[str, str, str] | None:
+    """Split a line around its longest stat alias: (alias, before, after)."""
     upper = _text(line).upper().replace('DAMAGE', 'DMG')
     for alias in sorted(STAT_ALIASES, key=len, reverse=True):
         if re.search(rf'\b{re.escape(alias)}\b', upper):
-            token = _number_token(upper[upper.find(alias) + len(alias) :])
-            if not token:
-                token = _number_token(upper[: upper.find(alias)])
-            if not token:
-                return None
-            value, percent, formatted = token
-            name = STAT_ALIASES[alias]
-            stat_type = STAT_TYPES.get((name, percent))
-            if stat_type is None:
-                return None
-            suffix = upper[upper.find(alias) + len(alias) :]
-            upgrade = re.match(r'\s*\+\s*([0-5])\b', suffix)
-            return {
-                'name': name,
-                'type': stat_type,
-                'value': formatted,
-                '_number': value,
-                **({'_upgrades': int(upgrade.group(1))} if upgrade else {}),
-            }
+            start = upper.find(alias)
+            return alias, upper[:start], upper[start + len(alias) :]
     return None
+
+
+def _parse_stat(line: str) -> dict | None:
+    label = _stat_label(line)
+    if label is None:
+        return None
+    alias, before, after = label
+    token = _number_token(after) or _number_token(before)
+    if not token:
+        return None
+    value, percent, formatted = token
+    name = STAT_ALIASES[alias]
+    stat_type = STAT_TYPES.get((name, percent))
+    if stat_type is None:
+        return None
+    upgrade = UPGRADE_MARKER.match(after)
+    return {
+        'name': name,
+        'type': stat_type,
+        'value': formatted,
+        '_number': value,
+        **({'_upgrades': int(upgrade.group(1))} if upgrade else {}),
+    }
+
+
+def _awaits_value(line: str) -> bool:
+    """A stat label, at most followed by its upgrade marker, with no value."""
+    label = _stat_label(line)
+    if label is None:
+        return False
+    _, before, after = label
+    marker = UPGRADE_MARKER.match(after)
+    return _number_token(before) is None and _number_token(after[marker.end() if marker else 0 :]) is None
+
+
+def _bare_value(line: str) -> bool:
+    candidate = line.replace(',', '').replace('O', '0').replace('o', '0')
+    return re.fullmatch(r'\d+(?:\.\d+)?\s*%?', candidate) is not None
 
 
 def _ocr_lines(observations: list[dict]) -> tuple[list[str], bool]:
@@ -805,11 +830,13 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
     level, maximum = _level(lines)
     rarity = _rarity(lines, maximum)
 
+    # Vision can return a right-aligned value as its own line. Reattach it only
+    # to a label with no value of its own, so a value whose '%' was not read
+    # stays unparsed instead of taking the next substat's value.
     joined = []
     for index, line in enumerate(lines):
-        joined.append(line)
-        if index + 1 < len(lines) and _parse_stat(line) is None and _number_token(lines[index + 1]):
-            joined.append(f'{line} {lines[index + 1]}')
+        following = lines[index + 1] if index + 1 < len(lines) else ''
+        joined.append(f'{line} {following}' if _awaits_value(line) and _bare_value(following) else line)
     stats = []
     for line in joined:
         stat = _parse_stat(line)
