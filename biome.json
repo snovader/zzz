@@ -13,7 +13,8 @@
             "*.json",
             "*.ts",
             "index.html",
-            "!!package-lock.json"
+            "!!package-lock.json",
+            "!!src/game-data.json"
         ]
     },
     "formatter": {

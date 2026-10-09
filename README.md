@@ -344,6 +344,33 @@ missing bases, caps, constraints, locks, duplicate IDs and preference archive
 round trips. The imported baseline was also checked against all 485 available
 stat totals across the current 41-Agent roster.
 
+### Computed stats
+
+Enka.Network showcases and ZOD files list equipment but no stat totals, so
+`src/stats.ts` computes the `properties` HoYoLAB would report: agent base, level
+growth, promotion and core-skill stats from game data, plus W-engine stats, disc
+stats and 2-piece set bonuses. The comparison above then works unchanged. It also
+supplies the base Impact, Anomaly Mastery and Energy Regen HoYoLAB often omits.
+
+`tests/stats.test.mjs` reproduces every total and base value HoYoLAB reported
+for a 41-agent account (`tests/fixtures/stats/`, without UID or names). Rules
+found that way: growth is floored, HP rounds up while ATK, DEF, Impact and
+Anomaly Mastery round down, and Energy Regen is truncated to two decimals.
+Rupture agents get Sheer Force (0.3 per ATK plus 0.1 per Max HP, from both
+Rupture agents' core passives) instead of PEN Ratio, Energy Regen and PEN.
+Agents outside that account use the same rules but are unverified.
+
+Nothing is guessed: an unknown agent gets no stats, and an unknown set or stat
+leaves every total blank. Ben's DEF-to-ATK core passive is applied only at the
+two core levels with a confirmed ratio. Agent 1611 (an Armorer) has base stats
+the calculator does not model, so its totals stay blank.
+
+`src/game-data.json` is generated from Enka.Network's
+[store files](https://github.com/EnkaNetwork/API-docs/tree/master/store/zzz) by
+`npm run game-data`, which validates every value it keeps. Rerun it after a patch
+adds agents or sets. The API-docs repository has no license file, so confirm
+redistribution terms before a public release.
+
 ## Import builds
 
 Requires [uv](https://docs.astral.sh/uv/).
