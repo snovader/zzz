@@ -1,0 +1,327 @@
+{
+    "agents": [
+        {
+            "build": {
+                "id": 1011,
+                "name": "Agent A",
+                "discs": [
+                    {
+                        "id": 31041,
+                        "level": 15,
+                        "name": "Woodpecker Electro [1]",
+                        "icon": "",
+                        "rarity": "S",
+                        "main_properties": [
+                            {
+                                "name": "HP",
+                                "type": 11103,
+                                "value": "2200"
+                            }
+                        ],
+                        "properties": [
+                            {
+                                "name": "CRIT Rate",
+                                "type": 20103,
+                                "value": "4.8%"
+                            },
+                            {
+                                "name": "CRIT DMG",
+                                "type": 21103,
+                                "value": "14.4%"
+                            },
+                            {
+                                "name": "ATK",
+                                "type": 12102,
+                                "value": "6%"
+                            },
+                            {
+                                "name": "PEN",
+                                "type": 23203,
+                                "value": "18"
+                            }
+                        ],
+                        "set_effect": {
+                            "id": 31000,
+                            "name": "Woodpecker Electro",
+                            "owned_num": 4,
+                            "two_piece_description": "2-piece bonus",
+                            "four_piece_description": "4-piece bonus"
+                        },
+                        "position": 1
+                    },
+                    {
+                        "id": 31042,
+                        "level": 15,
+                        "name": "Woodpecker Electro [2]",
+                        "icon": "",
+                        "rarity": "S",
+                        "main_properties": [
+                            {
+                                "name": "ATK",
+                                "type": 12103,
+                                "value": "316"
+                            }
+                        ],
+                        "properties": [
+                            {
+                                "name": "CRIT Rate",
+                                "type": 20103,
+                                "value": "7.2%"
+                            },
+                            {
+                                "name": "CRIT DMG",
+                                "type": 21103,
+                                "value": "9.6%"
+                            },
+                            {
+                                "name": "HP",
+                                "type": 11102,
+                                "value": "6%"
+                            },
+                            {
+                                "name": "Anomaly Proficiency",
+                                "type": 31203,
+                                "value": "18"
+                            }
+                        ],
+                        "set_effect": {
+                            "id": 31000,
+                            "name": "Woodpecker Electro",
+                            "owned_num": 4,
+                            "two_piece_description": "2-piece bonus",
+                            "four_piece_description": "4-piece bonus"
+                        },
+                        "position": 2
+                    }
+                ]
+            }
+        },
+        {
+            "build": {
+                "id": 1021,
+                "name": "Agent B",
+                "discs": [
+                    {
+                        "id": 31245,
+                        "level": 15,
+                        "name": "Hormone Punk [5]",
+                        "icon": "",
+                        "rarity": "S",
+                        "main_properties": [
+                            {
+                                "name": "ATK",
+                                "type": 12102,
+                                "value": "30%"
+                            }
+                        ],
+                        "properties": [
+                            {
+                                "name": "CRIT Rate",
+                                "type": 20103,
+                                "value": "4.8%"
+                            },
+                            {
+                                "name": "CRIT DMG",
+                                "type": 21103,
+                                "value": "9.6%"
+                            },
+                            {
+                                "name": "ATK",
+                                "type": 12103,
+                                "value": "38"
+                            },
+                            {
+                                "name": "PEN",
+                                "type": 23203,
+                                "value": "27"
+                            }
+                        ],
+                        "set_effect": {
+                            "id": 31200,
+                            "name": "Hormone Punk",
+                            "owned_num": 4,
+                            "two_piece_description": "2-piece bonus",
+                            "four_piece_description": "4-piece bonus"
+                        },
+                        "position": 5
+                    }
+                ]
+            }
+        }
+    ],
+    "discInventory": {
+        "version": 1,
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "items": [
+            {
+                "physicalId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "firstSeenAt": "2026-01-02T00:00:00+00:00",
+                "lastSeenAt": "2026-01-02T00:00:00+00:00",
+                "disc": {
+                    "id": 31245,
+                    "level": 15,
+                    "name": "Hormone Punk [5]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "ATK",
+                            "type": 12102,
+                            "value": "30%"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "4.8%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "38",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "PEN",
+                            "type": 23203,
+                            "value": "27",
+                            "rolls": 3
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31200,
+                        "name": "Hormone Punk",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    },
+                    "position": 5
+                },
+                "equipped": {
+                    "agentId": 1021,
+                    "slot": 5,
+                    "match": "reviewed"
+                },
+                "lockState": null,
+                "source": {
+                    "kind": "android-ocr",
+                    "scanId": "dddddddddddddddddddddddddddddddd",
+                    "captureId": "1111111111111111",
+                    "confidence": 0.95,
+                    "observedRolls": true
+                }
+            }
+        ]
+    },
+    "discEdits": {
+        "version": 1,
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "items": [
+            {
+                "key": "1011:2",
+                "original": {
+                    "id": 31042,
+                    "position": 2,
+                    "level": 15,
+                    "name": "Woodpecker Electro [2]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "316"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "7.2%"
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%"
+                        },
+                        {
+                            "name": "HP",
+                            "type": 11102,
+                            "value": "6%"
+                        },
+                        {
+                            "name": "Anomaly Proficiency",
+                            "type": 31203,
+                            "value": "18"
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31000,
+                        "name": "Woodpecker Electro",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    }
+                },
+                "replacement": null
+            },
+            {
+                "key": "physical:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "original": {
+                    "id": 31245,
+                    "position": 5,
+                    "level": 15,
+                    "name": "Hormone Punk [5]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "ATK",
+                            "type": 12102,
+                            "value": "30%"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "4.8%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "38",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "PEN",
+                            "type": 23203,
+                            "value": "27",
+                            "rolls": 3
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31200,
+                        "name": "Hormone Punk",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    }
+                },
+                "replacement": null
+            }
+        ]
+    }
+}

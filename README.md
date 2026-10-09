@@ -70,6 +70,12 @@ serves that build alongside the same local API. `npm test` checks filtering,
 equipment identity, Drive conflict handling, snapshot restoration, and local API
 access boundaries without contacting HoYoLAB or Google.
 
+Disc identity rules (which discs count as the same, which corrections still apply,
+and which discs are allocatable) exist in both `src/data.ts` and `scripts/`.
+`tests/contract.test.mjs` and `tests/test_contract.py` check both against the
+snapshots and `expected.json` in `tests/fixtures/contract/`. When you change either
+side, add a fixture there that covers the change.
+
 ### Formatting and lint
 
 Biome formats and lints the JavaScript/TypeScript, JSX, CSS, and JSON project

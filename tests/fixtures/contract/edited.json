@@ -1,0 +1,226 @@
+{
+    "agents": [
+        {
+            "build": {
+                "id": 1011,
+                "name": "Agent A",
+                "discs": [
+                    {
+                        "id": 31345,
+                        "level": 15,
+                        "name": "Freedom Blues [5]",
+                        "icon": "",
+                        "rarity": "S",
+                        "main_properties": [
+                            {
+                                "name": "PEN Ratio",
+                                "type": 23103,
+                                "value": "24%"
+                            }
+                        ],
+                        "properties": [
+                            {
+                                "name": "CRIT Rate",
+                                "type": 20103,
+                                "value": "4.8%"
+                            },
+                            {
+                                "name": "CRIT DMG",
+                                "type": 21103,
+                                "value": "9.6%"
+                            },
+                            {
+                                "name": "ATK",
+                                "type": 12103,
+                                "value": "57"
+                            },
+                            {
+                                "name": "Anomaly Proficiency",
+                                "type": 31203,
+                                "value": "18"
+                            }
+                        ],
+                        "set_effect": {
+                            "id": 31300,
+                            "name": "Freedom Blues",
+                            "owned_num": 4,
+                            "two_piece_description": "2-piece bonus",
+                            "four_piece_description": "4-piece bonus"
+                        },
+                        "position": 5
+                    }
+                ]
+            }
+        }
+    ],
+    "discInventory": {
+        "version": 1,
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "items": [
+            {
+                "physicalId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "firstSeenAt": "2026-01-02T00:00:00+00:00",
+                "lastSeenAt": "2026-01-02T00:00:00+00:00",
+                "disc": {
+                    "id": 31345,
+                    "level": 15,
+                    "name": "Freedom Blues [5]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "PEN Ratio",
+                            "type": 23103,
+                            "value": "24%"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "4.8%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "57",
+                            "rolls": 3
+                        },
+                        {
+                            "name": "Anomaly Proficiency",
+                            "type": 31203,
+                            "value": "18",
+                            "rolls": 2
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31300,
+                        "name": "Freedom Blues",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    },
+                    "position": 5
+                },
+                "equipped": null,
+                "lockState": null,
+                "source": {
+                    "kind": "android-ocr",
+                    "scanId": "dddddddddddddddddddddddddddddddd",
+                    "captureId": "1111111111111111",
+                    "confidence": 0.95,
+                    "observedRolls": true
+                }
+            }
+        ]
+    },
+    "discEdits": {
+        "version": 1,
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "items": [
+            {
+                "key": "physical:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "original": {
+                    "id": 31345,
+                    "position": 5,
+                    "level": 15,
+                    "name": "Freedom Blues [5]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "PEN Ratio",
+                            "type": 23103,
+                            "value": "24%"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "4.8%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "57",
+                            "rolls": 3
+                        },
+                        {
+                            "name": "Anomaly Proficiency",
+                            "type": 31203,
+                            "value": "18",
+                            "rolls": 2
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31300,
+                        "name": "Freedom Blues",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    }
+                },
+                "replacement": {
+                    "id": 31345,
+                    "position": 5,
+                    "level": 15,
+                    "name": "Freedom Blues [5]",
+                    "icon": "",
+                    "rarity": "S",
+                    "main_properties": [
+                        {
+                            "name": "PEN Ratio",
+                            "type": 23103,
+                            "value": "24%"
+                        }
+                    ],
+                    "properties": [
+                        {
+                            "name": "CRIT Rate",
+                            "type": 20103,
+                            "value": "7.2%",
+                            "rolls": 3
+                        },
+                        {
+                            "name": "CRIT DMG",
+                            "type": 21103,
+                            "value": "9.6%",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "ATK",
+                            "type": 12103,
+                            "value": "38",
+                            "rolls": 2
+                        },
+                        {
+                            "name": "Anomaly Proficiency",
+                            "type": 31203,
+                            "value": "18",
+                            "rolls": 2
+                        }
+                    ],
+                    "set_effect": {
+                        "id": 31300,
+                        "name": "Freedom Blues",
+                        "two_piece_description": "2-piece bonus",
+                        "four_piece_description": "4-piece bonus"
+                    }
+                }
+            }
+        ]
+    }
+}

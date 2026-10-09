@@ -46,15 +46,24 @@ def active_edits(source):
         edit['key']: edit
         for edit in source.get('discEdits', {}).get('items', [])
         if edit['key'] in originals
-        and storage._disc_fingerprint(originals[edit['key']]) == storage._disc_fingerprint(edit['original'])
+        and storage.disc_fingerprint(originals[edit['key']]) == storage.disc_fingerprint(edit['original'])
     }
 
 
+def deleted_keys(source):
+    """Allocatable identities a local deletion removes; a withheld disc is never listed."""
+    edits = active_edits(source)
+    return [key for key in original_discs(source) if key in edits and edits[key]['replacement'] is None]
+
+
+def inventory_keys(source):
+    """Allocatable identities after deletions, as `inventoryDiscs` in src/data.ts lists them."""
+    deleted = set(deleted_keys(source))
+    return [key for key in original_discs(source) if key not in deleted]
+
+
 def available_count(source):
-    originals = original_discs(source)
-    return len(originals) - sum(
-        edit['replacement'] is None for key, edit in active_edits(source).items() if key in originals
-    )
+    return len(inventory_keys(source))
 
 
 def replacement_disc(original, changes):
@@ -191,7 +200,7 @@ def mutate(body):
     effective = existing['replacement'] if existing else originals[key]
     expected = body.get('expectedDisc')
     if (effective is None) != (expected is None) or (
-        effective is not None and storage._disc_fingerprint(effective) != storage._disc_fingerprint(expected)
+        effective is not None and storage.disc_fingerprint(effective) != storage.disc_fingerprint(expected)
     ):
         raise storage.ConflictError('This disc changed since it was displayed. Reload the inventory.')
     if body['action'] == 'reset':
