@@ -4,19 +4,33 @@ from scripts.display import public_agent
 
 
 def fixture():
-    stats = [dict(name='ATK', type=12102, value='6%'),
-             dict(name='Anomaly Proficiency', type=31203, value='27'),
-             dict(name='PEN', type=23203, value='18')]
-    disc = dict(id=10, position=1, properties=stats,
-                main_properties=[dict(name='HP', type=11103, value='2200')])
-    raw_disc = dict(id=10, equipment_type=1,
-                    main_properties=[dict(property_id=11103, base='2200', valid=True, level=1, add=0)],
-                    properties=[dict(property_id=12102, base='6%', valid=True, level=2, add=1),
-                                dict(property_id=31203, base='27', valid=True, level=3, add=2),
-                                dict(property_id=23203, base='18', valid=False, level=2, add=1)])
-    return dict(build=dict(id=1, discs=[disc]), raw=dict(equip=[raw_disc],
-        equip_plan_info=dict(plan_effective_property_list=[dict(id=12102, full_name='Percent ATK', system_id=121)],
-                             valid_property_cnt=5), private_extra='never send this'))
+    stats = [
+        dict(name='ATK', type=12102, value='6%'),
+        dict(name='Anomaly Proficiency', type=31203, value='27'),
+        dict(name='PEN', type=23203, value='18'),
+    ]
+    disc = dict(id=10, position=1, properties=stats, main_properties=[dict(name='HP', type=11103, value='2200')])
+    raw_disc = dict(
+        id=10,
+        equipment_type=1,
+        main_properties=[dict(property_id=11103, base='2200', valid=True, level=1, add=0)],
+        properties=[
+            dict(property_id=12102, base='6%', valid=True, level=2, add=1),
+            dict(property_id=31203, base='27', valid=True, level=3, add=2),
+            dict(property_id=23203, base='18', valid=False, level=2, add=1),
+        ],
+    )
+    return dict(
+        build=dict(id=1, discs=[disc]),
+        raw=dict(
+            equip=[raw_disc],
+            equip_plan_info=dict(
+                plan_effective_property_list=[dict(id=12102, full_name='Percent ATK', system_id=121)],
+                valid_property_cnt=5,
+            ),
+            private_extra='never send this',
+        ),
+    )
 
 
 class DisplayTests(unittest.TestCase):
@@ -33,8 +47,14 @@ class DisplayTests(unittest.TestCase):
             self.assertNotIn('hoyolabRating', public_agent(entry))
 
     def test_malformed_retained_fields_are_ignored_instead_of_failing(self):
-        for field, bad in [('equip_plan_info', 'x'), ('equip_plan_info', ['ER_S']), ('equip_plan_info', 1),
-                           ('equip', 'x'), ('equip', 7), ('equip', {'id': 10})]:
+        for field, bad in [
+            ('equip_plan_info', 'x'),
+            ('equip_plan_info', ['ER_S']),
+            ('equip_plan_info', 1),
+            ('equip', 'x'),
+            ('equip', 7),
+            ('equip', {'id': 10}),
+        ]:
             entry = fixture()
             entry['raw'][field] = bad
             result = public_agent(entry)

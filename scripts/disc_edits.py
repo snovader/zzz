@@ -1,4 +1,5 @@
 """Local disc corrections; original observations remain intact for stat baselines."""
+
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
@@ -14,8 +15,10 @@ except ModuleNotFoundError:
 
 def editor_catalog():
     return {
-        'stats': [dict(type=type_id, name=name, percent=percent)
-                  for (name, percent), type_id in android_scan.STAT_TYPES.items()],
+        'stats': [
+            dict(type=type_id, name=name, percent=percent)
+            for (name, percent), type_id in android_scan.STAT_TYPES.items()
+        ],
         'substatUnits': android_scan.SUBSTAT_UNITS,
         'mainProgression': android_scan.MAIN_START_STEP,
         'slotMains': {slot: sorted(types) for slot, types in android_scan.SLOT_MAINS.items()},
@@ -24,23 +27,24 @@ def editor_catalog():
 
 def original_discs(source):
     inventory = source.get('discInventory', {}).get('items', [])
-    matched = {(i['equipped']['agentId'], i['equipped']['slot'])
-               for i in inventory if i.get('equipped')}
-    discs = {f"physical:{i['physicalId']}": i['disc']
-             for i in inventory if not i.get('needsReview')}
+    matched = {(i['equipped']['agentId'], i['equipped']['slot']) for i in inventory if i.get('equipped')}
+    discs = {f'physical:{i["physicalId"]}': i['disc'] for i in inventory if not i.get('needsReview')}
     for entry in source['agents']:
         agent = entry['build']
         for disc in agent['discs']:
             if (agent['id'], disc['position']) not in matched:
-                discs[f"{agent['id']}:{disc['position']}"] = disc
+                discs[f'{agent["id"]}:{disc["position"]}'] = disc
     return discs
 
 
 def active_edits(source):
     originals = original_discs(source)
-    return {edit['key']: edit for edit in source.get('discEdits', {}).get('items', [])
-            if edit['key'] in originals and
-            storage._disc_fingerprint(originals[edit['key']]) == storage._disc_fingerprint(edit['original'])}
+    return {
+        edit['key']: edit
+        for edit in source.get('discEdits', {}).get('items', [])
+        if edit['key'] in originals
+        and storage._disc_fingerprint(originals[edit['key']]) == storage._disc_fingerprint(edit['original'])
+    }
 
 
 def available_count(source):
@@ -62,7 +66,12 @@ def replacement_disc(original, changes):
             raise storage.SnapshotError('A stat is invalid.')
         type_id = value['type']
         text = value['value']
-        if type(type_id) is not int or type_id not in definitions or not isinstance(text, str) or not re.fullmatch(r'[0-9]{1,7}(?:\.[0-9]{1,3})?', text):
+        if (
+            type(type_id) is not int
+            or type_id not in definitions
+            or not isinstance(text, str)
+            or not re.fullmatch(r'[0-9]{1,7}(?:\.[0-9]{1,3})?', text)
+        ):
             raise storage.SnapshotError('Stat values must be positive numbers with at most three decimal places.')
         number = float(text)
         if number <= 0:
@@ -73,7 +82,13 @@ def replacement_disc(original, changes):
             if type_id not in android_scan.SLOT_MAINS[original['position']]:
                 raise storage.SnapshotError('That main stat is not available for this slot.')
             expected = android_scan._main_expected(rarity, type_id, level)
-            displayed = {math.floor(expected * 10 + 1e-6) / 10, round(expected, 1)} if percent and expected is not None else {math.floor(expected + 1e-6)} if expected is not None else set()
+            displayed = (
+                {math.floor(expected * 10 + 1e-6) / 10, round(expected, 1)}
+                if percent and expected is not None
+                else {math.floor(expected + 1e-6)}
+                if expected is not None
+                else set()
+            )
             if not any(abs(number - value) < 1e-6 for value in displayed):
                 raise storage.SnapshotError('The main-stat value does not match the selected level.')
         else:
@@ -94,10 +109,15 @@ def replacement_disc(original, changes):
     milestones = level // 3
     starts = {'S': (3, 4), 'A': (2, 3), 'B': (1, 2)}[rarity]
     total = sum(s['rolls'] for s in subs)
-    if not any(total == initial + milestones and len(subs) == min(4, initial + milestones)
-               and all(s['rolls'] <= 1 + max(0, milestones - (4 - initial)) for s in subs)
-               for initial in starts):
-        raise storage.SnapshotError('The number of substats and total rolls do not match this level. Update the substats after changing the level.')
+    if not any(
+        total == initial + milestones
+        and len(subs) == min(4, initial + milestones)
+        and all(s['rolls'] <= 1 + max(0, milestones - (4 - initial)) for s in subs)
+        for initial in starts
+    ):
+        raise storage.SnapshotError(
+            'The number of substats and total rolls do not match this level. Update the substats after changing the level.'
+        )
     disc = deepcopy(original)
     disc.update(level=level, main_properties=[main], properties=subs)
     disc.pop('recommendedRolls', None)
@@ -106,24 +126,43 @@ def replacement_disc(original, changes):
 
 
 def validate_edits(value):
-    if not isinstance(value, dict) or value.get('version') != 1 or not isinstance(value.get('items'), list) or len(value['items']) > 5000:
+    if (
+        not isinstance(value, dict)
+        or value.get('version') != 1
+        or not isinstance(value.get('items'), list)
+        or len(value['items']) > 5000
+    ):
         raise storage.SnapshotError('Invalid local disc corrections.')
     if not storage._timestamp(value.get('updatedAt')):
         raise storage.SnapshotError('Invalid disc correction timestamp.')
     items, keys = [], set()
     for item in value['items']:
         key = item.get('key') if isinstance(item, dict) else None
-        if not isinstance(key, str) or not re.fullmatch(r'(?:physical:[a-f0-9]{32}|[1-9][0-9]{0,8}:[1-6])', key) or key in keys:
+        if (
+            not isinstance(key, str)
+            or not re.fullmatch(r'(?:physical:[a-f0-9]{32}|[1-9][0-9]{0,8}:[1-6])', key)
+            or key in keys
+        ):
             raise storage.SnapshotError('Invalid disc correction identity.')
         keys.add(key)
         original = storage._inventory_disc(item['original'], minimum_stats=1)
         replacement = item['replacement']
         if replacement is not None:
-            replacement = replacement_disc(original, {
-                'level': replacement['level'],
-                'main': {k: (v.rstrip('%') if k == 'value' else v) for k, v in replacement['main_properties'][0].items() if k in ('type', 'value')},
-                'substats': [{k: (v.rstrip('%') if k == 'value' else v) for k, v in s.items() if k in ('type', 'value')} for s in replacement['properties']],
-            })
+            replacement = replacement_disc(
+                original,
+                {
+                    'level': replacement['level'],
+                    'main': {
+                        k: (v.rstrip('%') if k == 'value' else v)
+                        for k, v in replacement['main_properties'][0].items()
+                        if k in ('type', 'value')
+                    },
+                    'substats': [
+                        {k: (v.rstrip('%') if k == 'value' else v) for k, v in s.items() if k in ('type', 'value')}
+                        for s in replacement['properties']
+                    ],
+                },
+            )
         items.append(dict(key=key, original=original, replacement=replacement))
     return dict(version=1, updatedAt=value['updatedAt'], items=items)
 
@@ -133,7 +172,9 @@ def mutate(body):
         raise storage.SnapshotError('Choose edit, delete or restore.')
     current = storage.export_snapshot()
     if body.get('expectedHash') != current['hash']:
-        raise storage.ConflictError('Inventory or preferences changed. Close this editor, reload the inventory, and try again.')
+        raise storage.ConflictError(
+            'Inventory or preferences changed. Close this editor, reload the inventory, and try again.'
+        )
     source = json.loads(current['payload'])
     key = body.get('key')
     originals = original_discs(source)
@@ -143,8 +184,9 @@ def mutate(body):
     existing = edits.get(key)
     effective = existing['replacement'] if existing else originals[key]
     expected = body.get('expectedDisc')
-    if (effective is None) != (expected is None) or (effective is not None and
-            storage._disc_fingerprint(effective) != storage._disc_fingerprint(expected)):
+    if (effective is None) != (expected is None) or (
+        effective is not None and storage._disc_fingerprint(effective) != storage._disc_fingerprint(expected)
+    ):
         raise storage.ConflictError('This disc changed since it was displayed. Reload the inventory.')
     if body['action'] == 'reset':
         edits.pop(key, None)
@@ -152,7 +194,9 @@ def mutate(body):
         if effective is None:
             raise storage.SnapshotError('Restore this disc before editing it.')
         replacement = replacement_disc(originals[key], body.get('changes')) if body['action'] == 'edit' else None
-        edits[key] = dict(key=key, original=storage._inventory_disc(originals[key], minimum_stats=1), replacement=replacement)
+        edits[key] = dict(
+            key=key, original=storage._inventory_disc(originals[key], minimum_stats=1), replacement=replacement
+        )
     source['discEdits'] = dict(version=1, updatedAt=datetime.now(timezone.utc).isoformat(), items=list(edits.values()))
     validated = storage.validate_snapshot(source, current['uid'])
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')

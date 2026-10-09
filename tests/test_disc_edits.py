@@ -23,11 +23,21 @@ class DiscEditTests(unittest.TestCase):
         (self.root / 'data').mkdir()
         self.latest = self.root / 'data/latest.json'
         self.source = fixture()
-        self.source['discInventory'] = {'version': 1, 'items': [
-            test_storage.StorageTests.inventory_item('a' * 32), test_storage.StorageTests.inventory_item('b' * 32),
-        ]}
+        self.source['discInventory'] = {
+            'version': 1,
+            'items': [
+                test_storage.StorageTests.inventory_item('a' * 32),
+                test_storage.StorageTests.inventory_item('b' * 32),
+            ],
+        }
         self.disc = self.source['discInventory']['items'][0]['disc']
-        self.source['optimizer'] = {'version': 1, 'profiles': {}, 'lockedAgents': [1011], 'lockedDiscs': [], 'discSnapshot': 'saved'}
+        self.source['optimizer'] = {
+            'version': 1,
+            'profiles': {},
+            'lockedAgents': [1011],
+            'lockedDiscs': [],
+            'discSnapshot': 'saved',
+        }
         self.latest.write_text(json.dumps(self.source))
         self.key = 'physical:' + 'a' * 32
 
@@ -35,14 +45,25 @@ class DiscEditTests(unittest.TestCase):
         source = json.loads(storage.export_snapshot()['payload'])
         edit = disc_edits.active_edits(source).get(self.key)
         effective = edit['replacement'] if edit else disc_edits.original_discs(source)[self.key]
-        return dict(action=action, key=self.key, expectedHash=storage.export_snapshot()['hash'], expectedDisc=effective,
-                    changes=changes or self.changes())
+        return dict(
+            action=action,
+            key=self.key,
+            expectedHash=storage.export_snapshot()['hash'],
+            expectedDisc=effective,
+            changes=changes or self.changes(),
+        )
 
     def changes(self):
-        return dict(level=15, main=dict(type=12102, value='30'), substats=[
-            dict(type=20103, value='7.2'), dict(type=21103, value='9.6'),
-            dict(type=12103, value='38'), dict(type=23203, value='18'),
-        ])
+        return dict(
+            level=15,
+            main=dict(type=12102, value='30'),
+            substats=[
+                dict(type=20103, value='7.2'),
+                dict(type=21103, value='9.6'),
+                dict(type=12103, value='38'),
+                dict(type=23203, value='18'),
+            ],
+        )
 
     def test_edit_retains_identity_original_evidence_and_other_identical_copy(self):
         before = self.latest.read_bytes()
@@ -77,9 +98,15 @@ class DiscEditTests(unittest.TestCase):
         self.assertEqual(restored['discEdits']['items'], [])
 
     def test_level_and_fourth_stat_update(self):
-        changes = dict(level=0, main=dict(type=12102, value='7.5'), substats=[
-            dict(type=20103, value='2.4'), dict(type=21103, value='4.8'), dict(type=12103, value='19'),
-        ])
+        changes = dict(
+            level=0,
+            main=dict(type=12102, value='7.5'),
+            substats=[
+                dict(type=20103, value='2.4'),
+                dict(type=21103, value='4.8'),
+                dict(type=12103, value='19'),
+            ],
+        )
         disc_edits.mutate(self.body(changes=changes))
         changes['level'] = 3
         changes['main']['value'] = '12'
@@ -146,8 +173,9 @@ class DiscEditTests(unittest.TestCase):
 
     def test_b_rank_one_stat_is_editable_and_wrong_roll_total_rejected(self):
         original = {**self.disc, 'rarity': 'B'}
-        result = disc_edits.replacement_disc(original, dict(level=0, main=dict(type=12102, value='2.5'),
-                                                          substats=[dict(type=12103, value='6')]))
+        result = disc_edits.replacement_disc(
+            original, dict(level=0, main=dict(type=12102, value='2.5'), substats=[dict(type=12103, value='6')])
+        )
         self.assertEqual(len(result['properties']), 1)
         changes = self.changes()
         changes['substats'][0]['value'] = '2.4'

@@ -16,10 +16,11 @@
         "format:check": "biome format .",
         "lint": "biome lint --error-on-warnings .",
         "lint:fix": "biome lint --write .",
-        "check": "biome check --error-on-warnings . && npm run lint:py",
-        "check:fix": "biome check --write .",
+        "check": "biome check --error-on-warnings . && npm run lint:py && npm run format:py:check",
+        "check:fix": "biome check --write . && npm run format:py",
         "lint:py": "uv run --locked ruff check",
-        "format:py": "uv run --locked ruff format"
+        "format:py": "uv run --locked ruff format",
+        "format:py:check": "uv run --locked ruff format --check"
     },
     "dependencies": {
         "preact": "^11.0.0"

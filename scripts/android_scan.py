@@ -251,8 +251,7 @@ def _selected_cell(data: bytes) -> tuple[int, int] | None:
         for column, x in enumerate(AUTOMATIC_PROFILE['columns']):
             points = [(xx, yy) for xx in range(x - 78, x + 79) for yy in range(y - 82, y - 72)]
             points += [
-                (xx, yy) for yy in range(y - 75, y + 75)
-                for xx in (*range(x - 82, x - 72), *range(x + 72, x + 82))
+                (xx, yy) for yy in range(y - 75, y + 75) for xx in (*range(x - 82, x - 72), *range(x + 72, x + 82))
             ]
             score = sum(
                 red > 160 and green > 120 and blue < 110
@@ -295,7 +294,9 @@ def tap(serial: str, x: int, y: int, dimensions: tuple[int, int]) -> None:
         raise AndroidScanError('The phone disconnected before the tap completed.')
 
 
-def swipe(serial: str, start: tuple[int, int], end: tuple[int, int], duration_ms: int, dimensions: tuple[int, int]) -> None:
+def swipe(
+    serial: str, start: tuple[int, int], end: tuple[int, int], duration_ms: int, dimensions: tuple[int, int]
+) -> None:
     width, height = dimensions
     if not 100 <= duration_ms <= 2000 or any(
         x < 0 or y < 0 or x >= width or y >= height for x, y in (*[start], *[end])
@@ -304,8 +305,16 @@ def swipe(serial: str, start: tuple[int, int], end: tuple[int, int], duration_ms
     _device(serial)
     result = _adb(
         [
-            '-s', serial, 'shell', 'input', 'swipe', str(start[0]), str(start[1]),
-            str(end[0]), str(end[1]), str(duration_ms),
+            '-s',
+            serial,
+            'shell',
+            'input',
+            'swipe',
+            str(start[0]),
+            str(start[1]),
+            str(end[0]),
+            str(end[1]),
+            str(duration_ms),
         ]
     )
     if result.returncode != 0:
@@ -341,9 +350,11 @@ def _ensure_vision_binary() -> Path:
         return binary
     temporary = binary.with_name(f'.vision-ocr-{uuid.uuid4().hex}')
     compiler = shutil.which('swiftc')
-    command = [compiler, str(source), '-o', str(temporary)] if compiler else [
-        '/usr/bin/xcrun', 'swiftc', str(source), '-o', str(temporary)
-    ]
+    command = (
+        [compiler, str(source), '-o', str(temporary)]
+        if compiler
+        else ['/usr/bin/xcrun', 'swiftc', str(source), '-o', str(temporary)]
+    )
     try:
         result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
     except (OSError, subprocess.TimeoutExpired):
@@ -360,8 +371,11 @@ def recognize(path: Path) -> list[dict]:
     binary = _ensure_vision_binary()
     try:
         result = subprocess.run(
-            [str(binary), str(path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, timeout=45,
+            [str(binary), str(path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=45,
         )
         observations = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
@@ -377,9 +391,7 @@ def recognize_detail(path: Path) -> list[dict]:
         width, height = source.size
         left, top = int(width * 0.695), int(height * 0.14)
         right, bottom = int(width * 0.985), int(height * 0.84)
-        detail = source.crop((left, top, right, bottom)).resize(
-            ((right - left) * 2, (bottom - top) * 2)
-        )
+        detail = source.crop((left, top, right, bottom)).resize(((right - left) * 2, (bottom - top) * 2))
         detail = ImageEnhance.Contrast(detail).enhance(1.15)
         with tempfile.NamedTemporaryFile(suffix='.png') as stream:
             detail.save(stream, format='PNG')
@@ -429,9 +441,12 @@ STAT_ALIASES = {
 }
 
 STAT_TYPES = {
-    ('HP', False): 11103, ('HP', True): 11102,
-    ('ATK', False): 12103, ('ATK', True): 12102,
-    ('DEF', False): 13103, ('DEF', True): 13102,
+    ('HP', False): 11103,
+    ('HP', True): 11102,
+    ('ATK', False): 12103,
+    ('ATK', True): 12102,
+    ('DEF', False): 13103,
+    ('DEF', True): 13102,
     ('Impact', True): 12202,
     ('CRIT Rate', True): 20103,
     ('CRIT DMG', True): 21103,
@@ -450,45 +465,105 @@ STAT_TYPES = {
 
 SUBSTAT_UNITS = {
     'S': {
-        11103: 112, 11102: 3, 12103: 19, 12102: 3, 13103: 15, 13102: 4.8,
-        20103: 2.4, 21103: 4.8, 31203: 9, 23203: 9,
+        11103: 112,
+        11102: 3,
+        12103: 19,
+        12102: 3,
+        13103: 15,
+        13102: 4.8,
+        20103: 2.4,
+        21103: 4.8,
+        31203: 9,
+        23203: 9,
     },
     'A': {
-        11103: 75, 11102: 2, 12103: 13, 12102: 2, 13103: 10, 13102: 3.2,
-        20103: 1.6, 21103: 3.2, 31203: 6, 23203: 6,
+        11103: 75,
+        11102: 2,
+        12103: 13,
+        12102: 2,
+        13103: 10,
+        13102: 3.2,
+        20103: 1.6,
+        21103: 3.2,
+        31203: 6,
+        23203: 6,
     },
     'B': {
-        11103: 37, 11102: 1, 12103: 6, 12102: 1, 13103: 5, 13102: 1.6,
-        20103: 0.8, 21103: 1.6, 31203: 3, 23203: 3,
+        11103: 37,
+        11102: 1,
+        12103: 6,
+        12102: 1,
+        13103: 5,
+        13102: 1.6,
+        20103: 0.8,
+        21103: 1.6,
+        31203: 3,
+        23203: 3,
     },
 }
 
 MAIN_START_STEP = {
     'S': {
-        11103: (550, 110), 12103: (79, 15.8), 13103: (46, 9.2),
-        11102: (7.5, 1.5), 12102: (7.5, 1.5), 13102: (12, 2.4),
-        20103: (6, 1.2), 21103: (12, 2.4), 31203: (23, 4.6),
-        31503: (7.5, 1.5), 31603: (7.5, 1.5), 31703: (7.5, 1.5),
-        31803: (7.5, 1.5), 31903: (7.5, 1.5), 32303: (7.5, 1.5),
-        23103: (6, 1.2), 12202: (4.5, 0.9), 31402: (7.5, 1.5),
+        11103: (550, 110),
+        12103: (79, 15.8),
+        13103: (46, 9.2),
+        11102: (7.5, 1.5),
+        12102: (7.5, 1.5),
+        13102: (12, 2.4),
+        20103: (6, 1.2),
+        21103: (12, 2.4),
+        31203: (23, 4.6),
+        31503: (7.5, 1.5),
+        31603: (7.5, 1.5),
+        31703: (7.5, 1.5),
+        31803: (7.5, 1.5),
+        31903: (7.5, 1.5),
+        32303: (7.5, 1.5),
+        23103: (6, 1.2),
+        12202: (4.5, 0.9),
+        31402: (7.5, 1.5),
         30502: (15, 3),
     },
     'A': {
-        11103: (367, 91.75), 12103: (53, 13.25), 13103: (31, 7.75),
-        11102: (5, 1.25), 12102: (5, 1.25), 13102: (8, 2),
-        20103: (4, 1), 21103: (8, 2), 31203: (15, 3.75),
-        31503: (5, 1.25), 31603: (5, 1.25), 31703: (5, 1.25),
-        31803: (5, 1.25), 31903: (5, 1.25), 32303: (5, 1.25),
-        23103: (4, 1), 12202: (3, 0.75), 31402: (5, 1.25),
+        11103: (367, 91.75),
+        12103: (53, 13.25),
+        13103: (31, 7.75),
+        11102: (5, 1.25),
+        12102: (5, 1.25),
+        13102: (8, 2),
+        20103: (4, 1),
+        21103: (8, 2),
+        31203: (15, 3.75),
+        31503: (5, 1.25),
+        31603: (5, 1.25),
+        31703: (5, 1.25),
+        31803: (5, 1.25),
+        31903: (5, 1.25),
+        32303: (5, 1.25),
+        23103: (4, 1),
+        12202: (3, 0.75),
+        31402: (5, 1.25),
         30502: (10, 2.5),
     },
     'B': {
-        11103: (183, 61), 12103: (26, 8.666666667), 13103: (15, 5),
-        11102: (2.5, 0.833333333), 12102: (2.5, 0.833333333), 13102: (4, 1.333333333),
-        20103: (2, 0.666666667), 21103: (4, 1.333333333), 31203: (7, 2.555555556),
-        31503: (2.5, 0.833333333), 31603: (2.5, 0.833333333), 31703: (2.5, 0.833333333),
-        31803: (2.5, 0.833333333), 31903: (2.5, 0.833333333), 32303: (2.5, 0.833333333),
-        23103: (2, 0.666666667), 12202: (1.5, 0.5), 31402: (2.5, 0.833333333),
+        11103: (183, 61),
+        12103: (26, 8.666666667),
+        13103: (15, 5),
+        11102: (2.5, 0.833333333),
+        12102: (2.5, 0.833333333),
+        13102: (4, 1.333333333),
+        20103: (2, 0.666666667),
+        21103: (4, 1.333333333),
+        31203: (7, 2.555555556),
+        31503: (2.5, 0.833333333),
+        31603: (2.5, 0.833333333),
+        31703: (2.5, 0.833333333),
+        31803: (2.5, 0.833333333),
+        31903: (2.5, 0.833333333),
+        32303: (2.5, 0.833333333),
+        23103: (2, 0.666666667),
+        12202: (1.5, 0.5),
+        31402: (2.5, 0.833333333),
         30502: (5, 1.666666667),
     },
 }
@@ -498,7 +573,9 @@ RANK_MAX_LEVEL = {'S': 15, 'A': 12, 'B': 9}
 RANK_ROLL_CAP = {rank: 1 + level // 3 for rank, level in RANK_MAX_LEVEL.items()}
 
 SLOT_MAINS = {
-    1: {11103}, 2: {12103}, 3: {13103},
+    1: {11103},
+    2: {12103},
+    3: {13103},
     4: {11102, 12102, 13102, 20103, 21103, 31203},
     5: {11102, 12102, 13102, 23103, 31503, 31603, 31703, 31803, 31903, 32303},
     6: {11102, 12102, 13102, 12202, 31402, 30502},
@@ -528,7 +605,7 @@ def _stat_label(line: str) -> tuple[str, str, str] | None:
     for alias in sorted(STAT_ALIASES, key=len, reverse=True):
         if re.search(rf'\b{re.escape(alias)}\b', upper):
             start = upper.find(alias)
-            return alias, upper[:start], upper[start + len(alias):]
+            return alias, upper[:start], upper[start + len(alias) :]
     return None
 
 
@@ -562,7 +639,7 @@ def _awaits_value(line: str) -> bool:
         return False
     _, before, after = label
     marker = UPGRADE_MARKER.match(after)
-    return _number_token(before) is None and _number_token(after[marker.end() if marker else 0:]) is None
+    return _number_token(before) is None and _number_token(after[marker.end() if marker else 0 :]) is None
 
 
 def _bare_value(line: str) -> bool:
@@ -571,20 +648,11 @@ def _bare_value(line: str) -> bool:
 
 
 def _ocr_lines(observations: list[dict]) -> tuple[list[str], bool]:
-    positioned = [
-        item for item in observations
-        if all(isinstance(item.get(key), (int, float)) for key in ('x', 'y'))
-    ]
-    detail = [
-        item for item in positioned
-        if item['x'] >= 0.70 and 0.17 <= item['y'] <= 0.82
-    ]
+    positioned = [item for item in observations if all(isinstance(item.get(key), (int, float)) for key in ('x', 'y'))]
+    detail = [item for item in positioned if item['x'] >= 0.70 and 0.17 <= item['y'] <= 0.82]
     selected = detail if len(detail) >= 6 else observations
     if selected is observations:
-        return [
-            _text(str(item.get('text', ''))) for item in selected
-            if _text(str(item.get('text', '')))
-        ], False
+        return [_text(str(item.get('text', ''))) for item in selected if _text(str(item.get('text', '')))], False
     groups = []
     for item in sorted(selected, key=lambda value: (-value['y'], value['x'])):
         if not groups or abs(groups[-1][0] - item['y']) > 0.018:
@@ -659,10 +727,7 @@ def _best_set(lines: list[str], sets: list[dict]) -> tuple[dict | None, str, flo
             aliases = [name]
             if item['name'] == 'Yunkui Tales':
                 aliases.append('yunkul tales')
-            score = max(
-                1.0 if alias in plain else SequenceMatcher(None, alias, plain).ratio()
-                for alias in aliases
-            )
+            score = max(1.0 if alias in plain else SequenceMatcher(None, alias, plain).ratio() for alias in aliases)
             if score > best[2]:
                 best = (item, line, score)
     return best
@@ -775,7 +840,9 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
     stats = []
     for line in joined:
         stat = _parse_stat(line)
-        if stat and not any(existing['type'] == stat['type'] and existing['value'] == stat['value'] for existing in stats):
+        if stat and not any(
+            existing['type'] == stat['type'] and existing['value'] == stat['value'] for existing in stats
+        ):
             stats.append(stat)
     main = stats[0] if stats else None
     properties = stats[1:5]
@@ -784,11 +851,11 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
             (rank, candidate_level)
             for rank, cap in (('S', 15), ('A', 12), ('B', 9))
             for candidate_level in range(cap + 1)
-            if (rarity is None or rarity == rank) and
-            (level is None or level == candidate_level) and
-            (maximum is None or maximum == cap) and
-            (expected := _main_expected(rank, main['type'], candidate_level)) is not None and
-            _near(main['_number'], expected, main['value'].endswith('%'))
+            if (rarity is None or rarity == rank)
+            and (level is None or level == candidate_level)
+            and (maximum is None or maximum == cap)
+            and (expected := _main_expected(rank, main['type'], candidate_level)) is not None
+            and _near(main['_number'], expected, main['value'].endswith('%'))
         ]
         if len(progression) == 1:
             rarity, level = progression[0]
@@ -823,17 +890,18 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
         for stat in properties:
             unit = SUBSTAT_UNITS.get(rarity, {}).get(stat['type'])
             rolls = round(stat['_number'] / unit) if unit else 0
-            if (not unit or not 1 <= rolls <= RANK_ROLL_CAP[rarity] or
-                    not _near(stat['_number'], unit * rolls, stat['value'].endswith('%'))):
+            if (
+                not unit
+                or not 1 <= rolls <= RANK_ROLL_CAP[rarity]
+                or not _near(stat['_number'], unit * rolls, stat['value'].endswith('%'))
+            ):
                 issues.append(f'{stat["name"]} has an impossible substat value for {rarity}-rank.')
             else:
                 stat['rolls'] = rolls
                 upgrades = stat.pop('_upgrades', 0 if detail_layout else None)
                 if upgrades is not None:
                     if rolls != upgrades + 1:
-                        issues.append(
-                            f'{stat["name"]} value disagrees with its observed +{upgrades} upgrade marker.'
-                        )
+                        issues.append(f'{stat["name"]} value disagrees with its observed +{upgrades} upgrade marker.')
                     stat['upgrades'] = upgrades
     if level is not None and 0 <= level <= 15 and len(properties) >= 3 and all('rolls' in stat for stat in properties):
         upgrades = level // 3
@@ -848,7 +916,9 @@ def parse_observations(observations: list[dict], source: dict) -> dict:
             if stat['rolls'] > 1 + upgrades:
                 issues.append(f'{stat["name"]} shows more rolls than a +{level} disc allows.')
 
-    confidences = [float(item.get('confidence', 0)) for item in observations if isinstance(item.get('confidence'), (int, float))]
+    confidences = [
+        float(item.get('confidence', 0)) for item in observations if isinstance(item.get('confidence'), (int, float))
+    ]
     confidence = sum(confidences) / len(confidences) if confidences else 0
     if confidence < 0.60:
         warnings.append('OCR confidence is low; compare every value with the screenshot.')
@@ -893,8 +963,7 @@ def parse_screenshot(path: Path, source: dict) -> dict:
     full = recognize(path)
     secondary = parse_observations(full, source)
     hybrid = parse_observations(
-        [item for item in full if item.get('y', 0) > 0.55] +
-        [item for item in detail if item.get('y', 0) <= 0.55],
+        [item for item in full if item.get('y', 0) > 0.55] + [item for item in detail if item.get('y', 0) <= 0.55],
         source,
     )
     return min(
@@ -928,15 +997,15 @@ def _save_session(session: dict) -> None:
 
 
 def _public_item(item: dict, session_id: str) -> dict:
-    return {
-        key: value for key, value in item.items() if key not in {'ocr'}
-    } | {'screenshotUrl': f'/api/android/scans/{session_id}/captures/{item["id"]}.png'}
+    return {key: value for key, value in item.items() if key not in {'ocr'}} | {
+        'screenshotUrl': f'/api/android/scans/{session_id}/captures/{item["id"]}.png'
+    }
 
 
 def public_session(session: dict) -> dict:
-    return {
-        key: value for key, value in session.items() if key not in {'serial', 'items'}
-    } | {'items': [_public_item(item, session['id']) for item in session.get('items', [])]}
+    return {key: value for key, value in session.items() if key not in {'serial', 'items'}} | {
+        'items': [_public_item(item, session['id']) for item in session.get('items', [])]
+    }
 
 
 def scanner_status() -> dict:
@@ -969,7 +1038,11 @@ def _storage_count(observations: list[dict]) -> int | None:
 
 
 def create_session(
-    serial: str, scope: str, filters: str, source: dict, mode: str = 'manual-selection',
+    serial: str,
+    scope: str,
+    filters: str,
+    source: dict,
+    mode: str = 'manual-selection',
     source_hash: str | None = None,
 ) -> dict:
     if scope not in {'all', 'filtered'}:
@@ -1016,8 +1089,9 @@ def create_session(
             'coverageVerified': False,
         },
         'message': (
-            f'Preparing guarded traversal of {expected_count} visible discs.' if automatic else
-            'Select a Drive Disc on the phone, wait for its detail panel, then capture it here.'
+            f'Preparing guarded traversal of {expected_count} visible discs.'
+            if automatic
+            else 'Select a Drive Disc on the phone, wait for its detail panel, then capture it here.'
         ),
         'items': [],
         **({'expectedCount': expected_count, 'progress': 0} if automatic else {}),
@@ -1048,9 +1122,9 @@ def _physical_kind(disc: dict) -> tuple:
 
 def _earlier_state(previous: dict, current: dict) -> bool:
     """Whether `previous` could be `current` before more enhancement levels."""
-    if (previous['level'] > current['level'] or
-            [stat['type'] for stat in previous['main_properties']] !=
-            [stat['type'] for stat in current['main_properties']]):
+    if previous['level'] > current['level'] or [stat['type'] for stat in previous['main_properties']] != [
+        stat['type'] for stat in current['main_properties']
+    ]:
         return False
     later = {stat['type']: stat for stat in current['properties']}
     for stat in previous['properties']:
@@ -1075,7 +1149,8 @@ def _reconciliation(parsed: dict, source: dict) -> dict:
         if disc_fingerprint(item['disc']) == fingerprint:
             exact.append(item['physicalId'])
         elif _physical_kind(item['disc']) == _physical_kind(parsed['disc']) and (
-                item.get('needsReview') or _earlier_state(item['disc'], parsed['disc'])):
+            item.get('needsReview') or _earlier_state(item['disc'], parsed['disc'])
+        ):
             # Upgraded discs and records withheld for review can be updated in
             # place, but only after the user picks the physical identity.
             related.append(item['physicalId'])
@@ -1083,7 +1158,8 @@ def _reconciliation(parsed: dict, source: dict) -> dict:
     _, equipped = _catalog(source)
     matches = [
         {'agentId': item['agentId'], 'agentName': item['agentName'], 'slot': item['disc']['position']}
-        for item in equipped if disc_fingerprint(item['disc']) == fingerprint
+        for item in equipped
+        if disc_fingerprint(item['disc']) == fingerprint
     ]
     owner = parsed.get('equippedOwner')
     if owner:
@@ -1154,7 +1230,9 @@ def _refresh_reconciliation(session: dict, source: dict, source_hash: str) -> bo
         previous = item['reconciliation']
         current = _reconciliation({'disc': item['disc'], 'equippedOwner': item.get('equippedOwner')}, source)
         if (previous.get('existingCandidates'), previous.get('equippedCandidates')) == (
-                current['existingCandidates'], current['equippedCandidates']):
+            current['existingCandidates'],
+            current['equippedCandidates'],
+        ):
             continue
         changed = True
         if not item.get('included'):
@@ -1166,8 +1244,13 @@ def _refresh_reconciliation(session: dict, source: dict, source_hash: str) -> bo
 
 
 def _append_capture(
-    session_id: str, source: dict, source_hash: str | None, expected_status: str,
-    data: bytes, dimensions: tuple[int, int], signature: str,
+    session_id: str,
+    source: dict,
+    source_hash: str | None,
+    expected_status: str,
+    data: bytes,
+    dimensions: tuple[int, int],
+    signature: str,
 ) -> dict:
     if _load_session(session_id)['status'] != expected_status or _cancel_event(session_id).is_set():
         raise ScanStopped('This Android scan is no longer accepting captures.')
@@ -1214,7 +1297,9 @@ def _append_capture(
         _flag_conflicts(session['items'])
         session['updatedAt'] = now()
         if expected_status == 'capturing':
-            session['message'] = 'Capture saved locally. Select the next disc on the phone or review and accept this partial scan.'
+            session['message'] = (
+                'Capture saved locally. Select the next disc on the phone or review and accept this partial scan.'
+            )
         _save_session(session)
         return public_session(session)
 
@@ -1251,7 +1336,9 @@ def review_item(session_id: str, capture_id: str, decision: str) -> dict:
         if decision not in allowed:
             raise AndroidScanError('Choose one of the reviewed reconciliation options.')
         if decision != 'exclude' and (item['issues'] or not item['disc']):
-            raise AndroidScanError('A result with validation issues cannot be included. Select the disc again and recapture it.')
+            raise AndroidScanError(
+                'A result with validation issues cannot be included. Select the disc again and recapture it.'
+            )
         reconciliation['decision'] = decision
         reconciliation['reviewRequired'] = False
         reconciliation['reviewed'] = True
@@ -1269,7 +1356,9 @@ def _ensure_running(session_id: str) -> dict:
     return session
 
 
-def _automatic_selected_capture(session_id: str, serial: str, row: int, column: int) -> tuple[bytes, tuple[int, int], str]:
+def _automatic_selected_capture(
+    session_id: str, serial: str, row: int, column: int
+) -> tuple[bytes, tuple[int, int], str]:
     dimensions = AUTOMATIC_PROFILE['dimensions']
     _ensure_running(session_id)
     tap(serial, AUTOMATIC_PROFILE['columns'][column], AUTOMATIC_PROFILE['rows'][row], dimensions)
@@ -1351,9 +1440,7 @@ def run_automatic_scan(session_id: str, source: dict, source_hash: str | None = 
             thumb = _scroll_thumb(data)
             movement = thumb - before
             if not 8 <= movement <= 18:
-                raise AndroidScanError(
-                    f'Row continuity failed after {captured} captures; the scan remains partial.'
-                )
+                raise AndroidScanError(f'Row continuity failed after {captured} captures; the scan remains partial.')
             remaining = min(7, expected - captured)
             for column in range(remaining):
                 capture = _automatic_selected_capture(session_id, serial, 2, column)
@@ -1388,8 +1475,8 @@ def run_automatic_scan(session_id: str, source: dict, source_hash: str | None = 
             session['updatedAt'] = now()
             session['message'] = (
                 f'Captured and validated all {expected} discs; first row, row continuity, and final row are verified.'
-                if valid and end_verified else
-                f'Traversal reached {len(session["items"])} captures, but validation or the final-row gate failed. Treat this scan as partial.'
+                if valid and end_verified
+                else f'Traversal reached {len(session["items"])} captures, but validation or the final-row gate failed. Treat this scan as partial.'
             )
             _save_session(session)
     except ScanStopped:
@@ -1410,7 +1497,9 @@ def cancel_session(session_id: str) -> dict:
         _cancel_event(session_id).set()
         session['status'] = 'cancelled'
         session['updatedAt'] = now()
-        session['message'] = 'Scan cancelled. Its local screenshots remain available for review and were not added to inventory.'
+        session['message'] = (
+            'Scan cancelled. Its local screenshots remain available for review and were not added to inventory.'
+        )
         _save_session(session)
         return public_session(session)
 
@@ -1452,7 +1541,8 @@ def accept_session(session_id: str, source: dict, source_hash: str | None, commi
                 raise AndroidScanError('Resolve every ambiguous duplicate or equipped match before accepting.')
         existing_decisions = [
             item['reconciliation']['decision'].split(':')[1]
-            for item in selected if item['reconciliation']['decision'].startswith('existing:')
+            for item in selected
+            if item['reconciliation']['decision'].startswith('existing:')
         ]
         if len(existing_decisions) != len(set(existing_decisions)):
             raise AndroidScanError('Two captures cannot update the same physical Drive Disc.')
@@ -1460,9 +1550,7 @@ def accept_session(session_id: str, source: dict, source_hash: str | None, commi
         inventory = source.get('discInventory') or {'version': 1, 'items': []}
         inventory = json.loads(json.dumps(inventory))
         by_id = {item['physicalId']: item for item in inventory['items']}
-        observations = {
-            (item['agentId'], item['disc'].get('position')): item['disc'] for item in _catalog(source)[1]
-        }
+        observations = {(item['agentId'], item['disc'].get('position')): item['disc'] for item in _catalog(source)[1]}
         accepted_at = now()
         added = updated = 0
         touched = set()
@@ -1516,7 +1604,8 @@ def accept_session(session_id: str, source: dict, source_hash: str | None, commi
                 physical['needsReview'] = needs_review
         slots = [
             (item['equipped']['agentId'], item['equipped']['slot'])
-            for item in inventory['items'] if item.get('equipped')
+            for item in inventory['items']
+            if item.get('equipped')
         ]
         if len(slots) != len(set(slots)):
             raise AndroidScanError(
@@ -1559,8 +1648,11 @@ def accept_session(session_id: str, source: dict, source_hash: str | None, commi
             session['message'] = f'{summary}). This was a partial scan; no existing inventory was deleted.'
         _save_session(session)
         return {
-            'session': public_session(session), 'snapshot': snapshot,
-            'added': added, 'updated': updated, 'removed': removed,
+            'session': public_session(session),
+            'snapshot': snapshot,
+            'added': added,
+            'updated': updated,
+            'removed': removed,
         }
 
 

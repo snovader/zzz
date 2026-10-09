@@ -13,19 +13,40 @@ from scripts import import_builds, storage
 
 
 def fixture():
-    raw = dict(id=1011, element_type=200, rarity='A', name_mi18n='Test Agent',
-               full_name_mi18n='Test Agent', avatar_profession=1,
-               group_icon_path='', hollow_icon_path='', role_square_url='',
-               camp_name_mi18n='Example', level=60, rank=0, properties=[],
-               equip=[], skills=[], ranks=[], role_vertical_painting_url='',
-               skill_awaken=dict(has_awaken_system=False, awaken_level=0,
-                                 awaken_max_level=0, skill_awaken_items=[]))
+    raw = dict(
+        id=1011,
+        element_type=200,
+        rarity='A',
+        name_mi18n='Test Agent',
+        full_name_mi18n='Test Agent',
+        avatar_profession=1,
+        group_icon_path='',
+        hollow_icon_path='',
+        role_square_url='',
+        camp_name_mi18n='Example',
+        level=60,
+        rank=0,
+        properties=[],
+        equip=[],
+        skills=[],
+        ranks=[],
+        role_vertical_painting_url='',
+        skill_awaken=dict(has_awaken_system=False, awaken_level=0, awaken_max_level=0, skill_awaken_items=[]),
+    )
     timestamp = '2026-01-01T00:00:00+00:00'
-    return dict(schemaVersion=1, uid='123', source='hoyolab',
-                scope='currently-equipped', complete=True, startedAt=timestamp,
-                completedAt=timestamp, account=dict(uid='123', nickname='Example', level=60, server='prod_gf_eu'),
-                agents=[dict(observedAt=timestamp, raw=raw, build=ZZZFullAgent.model_validate(raw).model_dump(mode='json'))],
-                roster=[ZZZPartialAgent.model_validate(raw).model_dump(mode='json')], bangboos=[])
+    return dict(
+        schemaVersion=1,
+        uid='123',
+        source='hoyolab',
+        scope='currently-equipped',
+        complete=True,
+        startedAt=timestamp,
+        completedAt=timestamp,
+        account=dict(uid='123', nickname='Example', level=60, server='prod_gf_eu'),
+        agents=[dict(observedAt=timestamp, raw=raw, build=ZZZFullAgent.model_validate(raw).model_dump(mode='json'))],
+        roster=[ZZZPartialAgent.model_validate(raw).model_dump(mode='json')],
+        bangboos=[],
+    )
 
 
 class StorageTests(unittest.TestCase):
@@ -42,10 +63,17 @@ class StorageTests(unittest.TestCase):
         self.latest.write_text(json.dumps(fixture()))
 
     def test_config_exposes_only_public_client_and_uid(self):
-        self.assertEqual(storage.config(), {'uid':'123', 'googleClientId':''})
+        self.assertEqual(storage.config(), {'uid': '123', 'googleClientId': ''})
 
     def test_config_requires_a_numeric_uid_instead_of_a_fallback(self):
-        for line in ['', 'ZZZ_UID=\n', "ZZZ_UID=''\n", 'ZZZ_UID=example\n', 'ZZZ_UID=\u0661\u0662\u0663\n', 'ZZZ_UID=0123\n']:
+        for line in [
+            '',
+            'ZZZ_UID=\n',
+            "ZZZ_UID=''\n",
+            'ZZZ_UID=example\n',
+            'ZZZ_UID=\u0661\u0662\u0663\n',
+            'ZZZ_UID=0123\n',
+        ]:
             (self.root / '.env').write_text(line)
             with self.assertRaisesRegex(storage.ConfigError, 'ZZZ_UID'):
                 storage.config()
@@ -58,7 +86,7 @@ class StorageTests(unittest.TestCase):
         source['account']['extra'] = 'private-test-value'
         self.latest.write_text(json.dumps(source))
         exported = storage.export_snapshot()
-        self.assertNotIn('private-test-value',exported['payload'])
+        self.assertNotIn('private-test-value', exported['payload'])
         restored = storage.validate_snapshot(json.loads(exported['payload']), '123')
         self.assertEqual(restored['agents'][0]['raw'], source['agents'][0]['raw'])
         self.assertEqual(restored['summary']['agents'], 1)
@@ -69,22 +97,27 @@ class StorageTests(unittest.TestCase):
         next_source = json.loads(exported['payload'])
         next_source['account']['nickname'] = 'Restored'
         payload = json.dumps(next_source)
-        with self.assertRaisesRegex(storage.SnapshotError,'Local builds changed'):
+        with self.assertRaisesRegex(storage.SnapshotError, 'Local builds changed'):
             storage.restore_snapshot(payload, 'stale-hash')
-        self.assertEqual(self.latest.read_bytes(),before)
+        self.assertEqual(self.latest.read_bytes(), before)
         storage.restore_snapshot(payload, exported['hash'])
         backups = list((self.root / 'data/imports').glob('before-drive-load-*.json'))
-        self.assertEqual(len(backups),1)
-        self.assertEqual(backups[0].read_bytes(),before)
-        self.assertEqual(json.loads(self.latest.read_text())['account']['nickname'],'Restored')
-        self.assertEqual(self.latest.stat().st_mode & 0o777,0o600)
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), before)
+        self.assertEqual(json.loads(self.latest.read_text())['account']['nickname'], 'Restored')
+        self.assertEqual(self.latest.stat().st_mode & 0o777, 0o600)
 
     def test_unusable_local_file_can_be_replaced_only_with_an_explicit_null_hash(self):
         archive = storage.export_snapshot()['payload']
         outdated = fixture()
         outdated['agents'][0]['build']['level'] = 1  # No longer what the model produces.
-        corrupt = [b'{"schemaVersion": 1, "uid": "12', b'\xff\xfe', b'[]', json.dumps(outdated).encode(),
-                   json.dumps({**fixture(), 'uid': '999'}).encode()]
+        corrupt = [
+            b'{"schemaVersion": 1, "uid": "12',
+            b'\xff\xfe',
+            b'[]',
+            json.dumps(outdated).encode(),
+            json.dumps({**fixture(), 'uid': '999'}).encode(),
+        ]
         backups = self.root / 'data/imports'
         for before in corrupt:
             self.latest.write_bytes(before)
@@ -128,15 +161,25 @@ class StorageTests(unittest.TestCase):
             source = fixture()
             source['agents'][0]['raw']['equip_plan_info'] = plan
             variants.append((f'equip_plan_info={plan!r}', source))
-        for key, value in [('nickname', 5), ('nickname', None), ('level', True), ('level', '60'),
-                           ('server', ['prod_gf_eu']), ('uid', True)]:
+        for key, value in [
+            ('nickname', 5),
+            ('nickname', None),
+            ('level', True),
+            ('level', '60'),
+            ('server', ['prod_gf_eu']),
+            ('uid', True),
+        ]:
             source = fixture()
             source['account'][key] = value
             variants.append((f'account.{key}={value!r}', source))
         for account in [None, [], 'Example']:
             variants.append((f'account={account!r}', {**fixture(), 'account': account}))
         reviewed = self.inventory_item('b' * 32)
-        reviewed['needsReview'] = {'reason': 'equipped-observation-changed', 'previousAgentId': 1011, 'previousSlot': True}
+        reviewed['needsReview'] = {
+            'reason': 'equipped-observation-changed',
+            'previousAgentId': 1011,
+            'previousSlot': True,
+        }
         digits = self.inventory_item('b' * 32)
         digits['disc']['properties'][2]['value'] = '\u0665\u0667'  # Arabic-Indic 57
         for label, item in [('previousSlot=True', reviewed), ('non-ASCII digits', digits)]:
@@ -174,8 +217,10 @@ class StorageTests(unittest.TestCase):
             events.append('replace')
             replace(source, destination)
 
-        with patch.object(import_builds, '_flush_to_disk', side_effect=flush), \
-                patch.object(import_builds.os, 'replace', side_effect=recorded_replace):
+        with (
+            patch.object(import_builds, '_flush_to_disk', side_effect=flush),
+            patch.object(import_builds.os, 'replace', side_effect=recorded_replace),
+        ):
             storage.write_snapshot(self.latest, 'Pr\u00f6xy\n')
             storage.write_snapshot(self.latest, b'bytes\n')
         self.assertEqual(events, ['file', 'replace', 'directory'] * 2)
@@ -200,24 +245,24 @@ class StorageTests(unittest.TestCase):
     def test_invalid_snapshots_cannot_replace_local_builds(self):
         original = fixture()
         variants = []
-        for key,value in [('uid','999'),('complete',False),('schemaVersion',2)]:
-            source=copy.deepcopy(original)
-            source[key]=value
+        for key, value in [('uid', '999'), ('complete', False), ('schemaVersion', 2)]:
+            source = copy.deepcopy(original)
+            source[key] = value
             variants.append(source)
-        source=copy.deepcopy(original)
-        source['agents'][0]['build']['level']=1
+        source = copy.deepcopy(original)
+        source['agents'][0]['build']['level'] = 1
         variants.append(source)
-        source=copy.deepcopy(original)
-        source['agents'][0]['raw']['skill_awaken']['access_token']='private-test-value'
+        source = copy.deepcopy(original)
+        source['agents'][0]['raw']['skill_awaken']['access_token'] = 'private-test-value'
         variants.append(source)
-        source=copy.deepcopy(original)
+        source = copy.deepcopy(original)
         source['agents'].append(copy.deepcopy(source['agents'][0]))
         variants.append(source)
-        before=self.latest.read_bytes()
+        before = self.latest.read_bytes()
         for source in variants:
             with self.assertRaises(storage.SnapshotError):
-                storage.restore_snapshot(json.dumps(source),storage.export_snapshot()['hash'])
-            self.assertEqual(self.latest.read_bytes(),before)
+                storage.restore_snapshot(json.dumps(source), storage.export_snapshot()['hash'])
+            self.assertEqual(self.latest.read_bytes(), before)
 
     def test_legacy_and_scanned_inventory_archives_round_trip(self):
         legacy = storage.validate_snapshot(fixture(), '123')
@@ -312,7 +357,9 @@ class StorageTests(unittest.TestCase):
                 'agentId': 1011,
                 'slot': 5,
                 'match': 'exact-stats',
-            } if equipped else None,
+            }
+            if equipped
+            else None,
             'lockState': None,
             'source': {
                 'kind': 'android-ocr',
