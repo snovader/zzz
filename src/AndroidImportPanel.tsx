@@ -269,7 +269,7 @@ export function AndroidImportPanel({
                         <div>
                             <h2>Import Drive Discs from Android</h2>
                             <p>
-                                Screenshots and OCR stay on this Mac. This The
+                                Screenshots and OCR stay on this Mac. The
                                 guarded scanner only selects inventory cards. It
                                 never equips, upgrades, locks, dismantles, or
                                 opens item actions.
