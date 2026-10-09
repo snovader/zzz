@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+    canCapture,
     canDiscard,
     canInclude,
     dismissSession,
+    phoneBlocker,
     replacesInventory,
     SAVED_SESSION_KEY,
     sessionToRecover,
@@ -217,9 +219,7 @@ export function AndroidImportPanel({
     }
     const usable =
         status?.devices.filter((item) => item.state === 'device') ?? [];
-    const unauthorized = status?.devices.some(
-        (item) => item.state === 'unauthorized',
-    );
+    const blocker = phoneBlocker(status);
     const capturing = session?.status === 'capturing';
     const running = session?.status === 'running';
     const reviewable =
@@ -295,26 +295,29 @@ export function AndroidImportPanel({
                             {priorReviewCount === 1 ? 'it' : 'them'}.
                         </p>
                     )}
-                    {!status ? (
+                    {blocker === 'checking' ? (
                         <p>Checking ADB and local OCR…</p>
-                    ) : !status.adb.installed ? (
+                    ) : blocker === 'adb-missing' ? (
                         <p class='drive-warning'>
                             ADB is not installed. Install Android
                             platform-tools, then retry.
                         </p>
-                    ) : unauthorized ? (
+                    ) : blocker === 'unauthorized' ? (
                         <p class='drive-warning'>
                             Unlock the phone and approve this Mac in the USB
                             debugging prompt.
                         </p>
-                    ) : !usable.length ? (
+                    ) : blocker === 'disconnected' ? (
                         <p class='drive-warning'>
                             Connect the phone by USB, enable USB debugging, and
                             open ZZZ’s Drive Disc inventory.
                         </p>
-                    ) : !status.ocr.ready ? (
-                        <p class='drive-warning'>{status.ocr.message}</p>
-                    ) : !session ? (
+                    ) : blocker === 'ocr' ? (
+                        <p class='drive-warning'>{status?.ocr.message}</p>
+                    ) : null}
+                    {/* An existing scan stays reviewable without the phone;
+                        only starting a new one waits for it. */}
+                    {!session && status && !blocker && (
                         <div class='android-setup'>
                             <label>
                                 Android device
@@ -408,7 +411,8 @@ export function AndroidImportPanel({
                                     : 'Start manual scan'}
                             </button>
                         </div>
-                    ) : (
+                    )}
+                    {session && (
                         <>
                             <div class='android-progress'>
                                 <b>{session.device.model}</b>
@@ -429,7 +433,11 @@ export function AndroidImportPanel({
                                         <button
                                             type='button'
                                             class='primary'
-                                            disabled={!!busy || importing}
+                                            disabled={
+                                                !!busy ||
+                                                importing ||
+                                                !canCapture(session, status)
+                                            }
                                             onClick={capture}
                                         >
                                             Capture selected disc
