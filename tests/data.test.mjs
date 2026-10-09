@@ -7,6 +7,7 @@ import {
     equippedDiscs,
     filterDiscs,
     inventoryDiscs,
+    inventoryVersion,
     sortDiscs,
     statName,
 } from '../src/data.ts';
@@ -249,4 +250,45 @@ test('recommended stats keep percentage labels separate and map to the correct A
     assert.equal(recommendedTotal(agent, 8), true);
     assert.equal(recommendedTotal(agent, 7), false);
     assert.equal(recommendedTotal({}, 2), false);
+});
+
+test('inventory version changes when a scan reconciles an equipped slot', () => {
+    const original = { ...disc, rarity: 'S', level: 15, properties: [] };
+    const snapshot = {
+        uid: '1',
+        completedAt: 'import',
+        agents: [{ ...agents[0], discs: [original] }],
+    };
+    const version = inventoryVersion(snapshot);
+    assert.equal(inventoryVersion(structuredClone(snapshot)), version);
+    // Accepting a scan changes neither the import nor the edits.
+    const accepted = {
+        ...snapshot,
+        discInventory: {
+            version: 1,
+            items: [
+                {
+                    physicalId: 'a',
+                    disc: original,
+                    equipped: { agentId: 1, slot: 5 },
+                },
+            ],
+        },
+    };
+    assert.notEqual(inventoryVersion(accepted), version);
+    const edited = {
+        ...accepted,
+        discEdits: {
+            version: 1,
+            updatedAt: 'now',
+            items: [
+                {
+                    key: 'physical:a',
+                    original,
+                    replacement: { ...original, level: 12 },
+                },
+            ],
+        },
+    };
+    assert.notEqual(inventoryVersion(edited), inventoryVersion(accepted));
 });

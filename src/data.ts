@@ -92,7 +92,9 @@ export function originalInventoryDiscs(snapshot: Snapshot): DiscEntry[] {
         ),
     ];
 }
-function fingerprint(disc: Disc): string {
+// Observable stats and set only: scanned copies omit HoYoLAB's recommendation
+// metadata, so whole-object comparisons would treat identical discs as changed.
+export function discFingerprint(disc: Disc): string {
     const stats = (values: Stat[]) =>
         values
             .map(({ type, value }) => [type, value])
@@ -119,7 +121,7 @@ export function activeDiscEdits(snapshot: Snapshot) {
                 const original = originals.get(edit.key);
                 return (
                     original &&
-                    fingerprint(original) === fingerprint(edit.original)
+                    discFingerprint(original) === discFingerprint(edit.original)
                 );
             })
             .map((edit) => [edit.key, edit]),
@@ -134,6 +136,21 @@ export function inventoryDiscs(snapshot: Snapshot): DiscEntry[] {
             ? [{ ...entry, disc: edit.replacement, edited: true }]
             : [];
     });
+}
+// Changes whenever an allocatable identity, its wearer or its stats change, such
+// as an accepted Android scan replacing `agentId:slot` with `physical:` keys.
+// State holding inventory keys is keyed by this so it never outlives them.
+export function inventoryVersion(snapshot: Snapshot): string {
+    const text = inventoryDiscs(snapshot)
+        .map(
+            (entry) =>
+                `${entry.key}@${entry.wearer?.id ?? ''}=${discFingerprint(entry.disc)}`,
+        )
+        .join('\n');
+    let hash = 0x811c9dc5; // FNV-1a
+    for (let i = 0; i < text.length; i++)
+        hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    return `${snapshot.uid}:${snapshot.completedAt}:${(hash >>> 0).toString(36)}`;
 }
 export function deletedDiscs(snapshot: Snapshot): DiscEntry[] {
     const edits = activeDiscEdits(snapshot);

@@ -12,12 +12,15 @@ import {
     emptyDiscFilters,
     filterDiscs,
     inventoryDiscs,
+    inventoryVersion,
     recommendedStatName,
     recommendedTotal,
     sortDiscs,
     statName,
 } from './data.ts';
+import { DiscActions } from './disc-actions.ts';
 import { discImageSource } from './disc-assets.ts';
+import { ErrorBoundary } from './error-boundary.ts';
 import { guideStatNames } from './guides.ts';
 import {
     type DiscAgentMatch,
@@ -31,9 +34,11 @@ import {
     discWithRecommendations,
     displayRecommendations,
     recommendedProfile,
+    recommendedProfiles,
 } from './recommendations.ts';
 import type { Agent, Disc, ImportState, Snapshot, Stat } from './types.ts';
 import { registerBuildTools } from './webmcp.ts';
+import { type View, workspace } from './workspace.ts';
 import './style.css';
 
 const roles: Record<number, string> = {
@@ -213,6 +218,7 @@ function DiscCard({
     profile,
     onEdit,
     onDelete,
+    actionsDisabled = false,
     edited,
     agentMatches,
     onAgentMatch,
@@ -225,6 +231,7 @@ function DiscCard({
     profile?: Profile;
     onEdit?: () => void;
     onDelete?: () => void;
+    actionsDisabled?: boolean;
     edited?: boolean;
     agentMatches?: DiscAgentMatch[];
     onAgentMatch?: (id: number) => void;
@@ -308,20 +315,13 @@ function DiscCard({
                     <Icon name='arrow' size={15} />
                 </button>
             )}
-            {onEdit && (
-                <div class='disc-card-actions'>
-                    {edited && <span class='muted'>Edited locally</span>}
-                    <button type='button' onClick={onEdit}>
-                        Edit
-                    </button>
-                    <button
-                        type='button'
-                        class='danger-button'
-                        onClick={onDelete}
-                    >
-                        Delete
-                    </button>
-                </div>
+            {onEdit && onDelete && (
+                <DiscActions
+                    edited={edited}
+                    disabled={actionsDisabled}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                />
             )}
             {agentMatches &&
                 (agentMatches.length ? (
@@ -928,15 +928,13 @@ function Inventory({
                                 edited={entry.edited}
                                 agentMatches={matches.get(key)}
                                 onAgentMatch={onAgent}
-                                onEdit={
-                                    importing
-                                        ? undefined
-                                        : () =>
-                                              setEditor({ entry, mode: 'edit' })
+                                onEdit={() =>
+                                    setEditor({ entry, mode: 'edit' })
                                 }
                                 onDelete={() =>
                                     setEditor({ entry, mode: 'delete' })
                                 }
+                                actionsDisabled={importing}
                                 wearer={wearer ?? undefined}
                                 profile={
                                     wearer ? profiles?.[wearer.id] : undefined
@@ -1012,8 +1010,14 @@ function App() {
     const [query, setQuery] = useState('');
     const [role, setRole] = useState('');
     const [equipment, setEquipment] = useState('');
-    const [view, setView] = useState('agents');
+    const [view, setView] = useState<View>('agents');
     const refreshInFlight = useRef(false);
+    // Keys the optimizer so trials and search results never outlive the
+    // inventory identities they reference (an accepted scan replaces them).
+    const inventory = useMemo(
+        () => (snapshot ? inventoryVersion(snapshot) : ''),
+        [snapshot],
+    );
     useEffect(() => {
         if (snapshot)
             return registerBuildTools(snapshot, (id) => {
@@ -1124,6 +1128,7 @@ function App() {
                       : a.discs.length === 0)),
     );
     const agent = agents.find((a) => a.id === selected);
+    const shown = workspace(view, snapshot, loadError);
     return (
         <div class='app-shell'>
             <aside class='rail'>
@@ -1281,18 +1286,35 @@ function App() {
                 )}
                 {snapshot && (
                     <div hidden={view !== 'optimizer'}>
-                        <Optimizer
-                            key={`${snapshot.uid}:${snapshot.completedAt}:${snapshot.discEdits?.updatedAt ?? ''}`}
-                            snapshot={snapshot}
-                            importing={!!state?.running}
-                            onSave={load}
-                        />
+                        <ErrorBoundary
+                            label='Optimization'
+                            resetKey={inventory}
+                        >
+                            <Optimizer
+                                key={inventory}
+                                snapshot={snapshot}
+                                importing={!!state?.running}
+                                onSave={load}
+                            />
+                        </ErrorBoundary>
                     </div>
                 )}
-                {!snapshot && !loadError ? (
+                {shown === 'loading' ? (
                     <div class='loading'>Loading your equipped builds…</div>
-                ) : view === 'optimizer' && snapshot ? null : view ===
-                  'agents' ? (
+                ) : shown === 'onboarding' ? (
+                    <div class='empty-state'>
+                        <Icon name='disc' size={38} />
+                        <h3>No builds imported yet</h3>
+                        <p>
+                            {view === 'optimizer'
+                                ? 'Optimization needs'
+                                : 'Your disc inventory needs'}{' '}
+                            an imported snapshot. Use Refresh builds to import
+                            from HoYoLAB, or load a saved version from Google
+                            Drive.
+                        </p>
+                    </div>
+                ) : shown === 'optimizer' ? null : shown === 'agents' ? (
                     <div class='build-layout'>
                         <aside class='roster'>
                             <div class='roster-controls'>
@@ -1423,13 +1445,18 @@ function App() {
                             </div>
                         </aside>
                         {agent ? (
-                            <AgentDetail
-                                agent={agent}
-                                capContext={recommendedProfile(
-                                    agent,
-                                    snapshot?.optimizer?.profiles[agent.id],
-                                )}
-                            />
+                            <ErrorBoundary
+                                label='This Agent build'
+                                resetKey={`${agent.id}:${inventory}`}
+                            >
+                                <AgentDetail
+                                    agent={agent}
+                                    capContext={recommendedProfile(
+                                        agent,
+                                        snapshot?.optimizer?.profiles[agent.id],
+                                    )}
+                                />
+                            </ErrorBoundary>
                         ) : (
                             <div class='empty-state'>
                                 No Agent builds available yet.
@@ -1437,28 +1464,24 @@ function App() {
                         )}
                     </div>
                 ) : (
-                    <Inventory
-                        snapshot={snapshot!}
-                        onReload={() => load(true)}
-                        importing={!!state?.running}
-                        profiles={Object.fromEntries(
-                            agents.map((a) => [
-                                a.id,
-                                recommendedProfile(
-                                    a,
-                                    snapshot?.optimizer?.profiles[a.id],
-                                ),
-                            ]),
-                        )}
-                        onAgent={(id) => {
-                            setSelected(id);
-                            setView('agents');
-                            setQuery('');
-                            setRole('');
-                            setEquipment('');
-                            window.scrollTo({ top: 0 });
-                        }}
-                    />
+                    snapshot && (
+                        <ErrorBoundary label='Discs' resetKey={inventory}>
+                            <Inventory
+                                snapshot={snapshot}
+                                onReload={() => load(true)}
+                                importing={!!state?.running}
+                                profiles={recommendedProfiles(snapshot)}
+                                onAgent={(id) => {
+                                    setSelected(id);
+                                    setView('agents');
+                                    setQuery('');
+                                    setRole('');
+                                    setEquipment('');
+                                    window.scrollTo({ top: 0 });
+                                }}
+                            />
+                        </ErrorBoundary>
+                    )
                 )}
                 <footer>
                     <span>
@@ -1475,4 +1498,9 @@ function App() {
         </div>
     );
 }
-render(<App />, document.getElementById('app')!);
+render(
+    <ErrorBoundary label='The app' resetKey=''>
+        <App />
+    </ErrorBoundary>,
+    document.getElementById('app')!,
+);

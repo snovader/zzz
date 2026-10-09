@@ -14,7 +14,9 @@ import {
     evaluate,
     isLocked,
     loadout,
+    lockKey,
     metrics,
+    presentKeys,
     setCounts,
 } from './optimizer.ts';
 import { QuickOptimize } from './QuickOptimize.tsx';
@@ -51,7 +53,7 @@ export function Optimizer({
     const [settings, setSettings] = useState<OptimizerSettings>(
         snapshot.optimizer ?? emptySettings(),
     );
-    const [keys, setKeys] = useState(
+    const [trialKeys, setKeys] = useState(
         agent ? equippedKeys(agent, snapshot) : [],
     );
     const [slot, setSlot] = useState(4);
@@ -98,6 +100,7 @@ export function Optimizer({
         );
     const entries = inventoryDiscs(snapshot);
     const profile = recommendedProfile(agent, settings.profiles[agent.id]);
+    const keys = presentKeys(trialKeys, snapshot);
     const discs = loadout(agent, keys, snapshot);
     const current = evaluate(agent, agent.discs, profile);
     const trial = evaluate(agent, discs, profile);
@@ -107,14 +110,16 @@ export function Optimizer({
             entries.map((e) => [e.disc.set_effect.id, e.disc.set_effect]),
         ).values(),
     ].sort((a, b) => a.name.localeCompare(b.name));
-    const donors = [
-        ...new Set(
-            keys
-                .filter(Boolean)
-                .map((k) => entries.find((e) => e.key === k)!.wearer)
-                .filter((a): a is Agent => a !== null && a.id !== agent.id),
-        ),
-    ];
+    const donorSlots = new Map<Agent, number[]>();
+    keys.forEach((key, index) => {
+        const wearer = entries.find((e) => e.key === key)?.wearer;
+        if (wearer && wearer.id !== agent.id)
+            donorSlots.set(wearer, [
+                ...(donorSlots.get(wearer) ?? []),
+                index + 1,
+            ]);
+    });
+    const donors = [...donorSlots];
     const stale =
         settings.lockedDiscs.length > 0 &&
         settings.discSnapshot !== epoch(snapshot);
@@ -380,7 +385,9 @@ export function Optimizer({
                         </p>
                         {Array.from({ length: 6 }, (_, index) => {
                             const own = entries.find(
-                                (e) => e.key === `${agent.id}:${index + 1}`,
+                                (e) =>
+                                    e.wearer?.id === agent.id &&
+                                    e.disc.position === index + 1,
                             );
                             const selected = entries.find(
                                 (e) => e.key === keys[index],
@@ -454,7 +461,9 @@ export function Optimizer({
                                                 agent.id,
                                             )}
                                             aria-label={`${isLocked(own, settings, snapshot) ? 'Unlock' : 'Lock'} equipped slot ${index + 1}`}
-                                            onClick={() => lockDisc(own.key)}
+                                            onClick={() =>
+                                                lockDisc(lockKey(own))
+                                            }
                                         >
                                             {isLocked(own, settings, snapshot)
                                                 ? 'Locked'
@@ -471,15 +480,9 @@ export function Optimizer({
                         {donors.length > 0 && (
                             <div class='donor-list'>
                                 <h4>Agents contributing discs</h4>
-                                {donors.map((d) => (
+                                {donors.map(([d, slots]) => (
                                     <p>
-                                        {d.name}: slots{' '}
-                                        {keys
-                                            .filter((k) =>
-                                                k.startsWith(`${d.id}:`),
-                                            )
-                                            .map((k) => k.split(':')[1])
-                                            .join(', ')}{' '}
+                                        {d.name}: slots {slots.join(', ')}{' '}
                                         <button
                                             type='button'
                                             class='text-button'

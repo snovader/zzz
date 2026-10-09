@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { inventoryDiscs } from '../src/data.ts';
 import {
     candidates,
     canUse,
@@ -8,9 +9,12 @@ import {
     epoch,
     equippedKeys,
     evaluate,
+    isLocked,
     loadout,
+    presentKeys,
     project,
 } from '../src/optimizer.ts';
+import { searchAgent } from '../src/search.ts';
 
 const stat = (type, value) => ({ type, value, name: String(type) });
 const set = {
@@ -136,4 +140,115 @@ test('candidate ranking respects main stats and retains duplicate type IDs as se
         2,
     );
     assert.throws(() => loadout(a, ['1:1', '1:1'], s), /Invalid or duplicate/);
+});
+
+// An accepted scan that matches Agent 1's slot 1 replaces the HoYoLAB `1:1`
+// observation with a physical identity.
+const reconciled = () => {
+    const a = agent();
+    return {
+        ...snapshot([a, agent(2)]),
+        discInventory: {
+            version: 1,
+            items: [
+                {
+                    physicalId: 'p1',
+                    disc: structuredClone(a.discs[0]),
+                    equipped: { agentId: 1, slot: 1, match: 'reviewed' },
+                },
+            ],
+        },
+    };
+};
+test('protected agents keep their reconciled physical disc', () => {
+    const s = reconciled();
+    const [a] = s.agents;
+    const pool = inventoryDiscs(s);
+    const own = pool.find((e) => e.key === 'physical:p1');
+    const other = pool.find((e) => e.key === '2:1');
+    const settings = { ...emptySettings(), lockedAgents: [1] };
+    assert.equal(canUse(own, a, settings, s), true);
+    assert.equal(canUse(other, a, settings, s), false);
+    const profile = defaultProfile(a);
+    profile.rules = { 2: { weight: 1, minimum: null, cap: null, afterCap: 0 } };
+    const search = searchAgent(s, a, profile, settings, pool);
+    assert.deepEqual(search.builds[0]?.keys, equippedKeys(a, s));
+    assert.equal(search.builds[0].keys[0], 'physical:p1');
+});
+test('slot locks follow a reconciled disc and still reserve its slot', () => {
+    const s = reconciled();
+    const [a, b] = s.agents;
+    const pool = inventoryDiscs(s);
+    const own = pool.find((e) => e.key === 'physical:p1');
+    const other = pool.find((e) => e.key === '2:1');
+    // Saved preferences only accept `agentId:slot` locks.
+    const settings = {
+        ...emptySettings(),
+        discSnapshot: epoch(s),
+        lockedDiscs: ['1:1'],
+    };
+    assert.equal(isLocked(own, settings, s), true);
+    assert.equal(canUse(own, b, settings, s), false);
+    assert.equal(canUse(own, a, settings, s), true);
+    assert.equal(canUse(other, a, settings, s), false);
+    // A lock on a slot whose disc was deleted no longer reserves the slot.
+    const deleted = {
+        ...s,
+        discEdits: {
+            version: 1,
+            updatedAt: 'now',
+            items: [
+                { key: 'physical:p1', original: own.disc, replacement: null },
+            ],
+        },
+    };
+    assert.equal(canUse(other, a, settings, deleted), true);
+});
+test('scanned copies of an unchanged build keep unknown effects constant', () => {
+    const a = agent();
+    const unknownSet = {
+        ...set,
+        id: 30,
+        two_piece_description: 'Unmodeled bonus',
+    };
+    a.discs = a.discs.map((d, i) => ({
+        ...d,
+        set_effect: i < 2 ? unknownSet : set,
+        recommendedRolls: 3,
+        recommendedUpgrades: 1,
+        properties: [{ ...stat(12103, '19'), rolls: 2, recommended: true }],
+    }));
+    // Android records omit HoYoLAB recommendation metadata and arrive unsorted.
+    const scanned = a.discs
+        .map(({ recommendedRolls, recommendedUpgrades, ...d }) => ({
+            ...d,
+            properties: d.properties.map(({ type, value, name }) => ({
+                type,
+                value,
+                name,
+            })),
+        }))
+        .reverse();
+    assert.equal(project(a, scanned).blocked, false);
+    assert.deepEqual(project(a, scanned).warnings, []);
+    const changed = [...scanned];
+    changed[0] = { ...changed[0], properties: [stat(12103, '38')] };
+    assert.equal(project(a, changed).blocked, true);
+});
+test('stale trial keys are blanked instead of crashing the comparison', () => {
+    const before = snapshot([agent(), agent(2)]);
+    const keys = equippedKeys(before.agents[0], before);
+    const after = reconciled();
+    assert.throws(() => loadout(after.agents[0], keys, after), /Invalid/);
+    const present = presentKeys(keys, after);
+    assert.deepEqual(present, ['', '1:2', '1:3', '1:4', '1:5', '1:6']);
+    assert.equal(loadout(after.agents[0], present, after).length, 5);
+    assert.deepEqual(presentKeys(['1:2', '1:2'], after), [
+        '',
+        '1:2',
+        '',
+        '',
+        '',
+        '',
+    ]);
 });

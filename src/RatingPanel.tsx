@@ -3,6 +3,7 @@ import {
     buildReadiness,
     discQuality,
     ratingWeights,
+    savedSetRequirements,
     substats,
 } from './ratings.ts';
 import type { Agent, Disc } from './types.ts';
@@ -25,10 +26,9 @@ export function DiscRating({
     const mainMatches = required
         ? disc.main_properties.some((s) => s.type === +required)
         : !!disc.main_properties.some((s) => suggestions?.includes(s.type));
-    const setRequired = profile?.fourSet || profile?.twoSet;
-    const setMatches = [profile?.fourSet, profile?.twoSet].includes(
-        String(disc.set_effect.id),
-    );
+    const { fourSet, twoSet } = savedSetRequirements(profile);
+    const setRequired = fourSet || twoSet;
+    const setMatches = [fourSet, twoSet].includes(String(disc.set_effect.id));
     return (
         <details class='disc-rating'>
             <summary title='Weighted substat rolls for this agent, relative to the best legal S-rank disc with this main stat. Click for the breakdown.'>

@@ -7,7 +7,7 @@ import {
 } from './guides.ts';
 import type { Profile, Rule } from './optimizer.ts';
 import { blankRule, defaultProfile, number } from './optimizer.ts';
-import type { Agent, Disc, Stat } from './types.ts';
+import type { Agent, Disc, Snapshot, Stat } from './types.ts';
 
 // Keep imported HoYoLAB choices intact and label the fallback explicitly.
 // Guide weights never fabricate HoYoLAB flags or roll counts.
@@ -76,6 +76,8 @@ export interface Guidance {
     sets: string[];
     weights: Record<string, number>;
     notes: string[];
+    /** False when fourSet/twoSet are equipped defaults rather than saved choices. */
+    explicitSets?: boolean;
 }
 export const emptyProfile = (): Profile => ({
     rules: {},
@@ -215,6 +217,24 @@ export function recommendedProfile(agent: Agent, saved?: Profile): Profile {
             sets: guide?.sets ?? [],
             weights,
             notes,
+            explicitSets:
+                saved?.fourSet !== undefined || saved?.twoSet !== undefined,
         },
     };
+}
+// One stable object per snapshot, so memoized consumers such as the inventory
+// recommendations do not recompute on every render.
+const snapshotProfiles = new WeakMap<Snapshot, Record<string, Profile>>();
+export function recommendedProfiles(snapshot: Snapshot) {
+    let profiles = snapshotProfiles.get(snapshot);
+    if (!profiles) {
+        profiles = Object.fromEntries(
+            snapshot.agents.map((a) => [
+                a.id,
+                recommendedProfile(a, snapshot.optimizer?.profiles[a.id]),
+            ]),
+        );
+        snapshotProfiles.set(snapshot, profiles);
+    }
+    return profiles;
 }
