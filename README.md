@@ -80,15 +80,20 @@ Relative imports include the actual file extension (`.ts`, `.tsx`, etc.). Biome'
 `correctness/useImportExtensions` rule enforces this for module imports; package
 imports such as `preact/hooks` keep their published module names.
 
+Ruff formats and lints the Python in `scripts/` and `tests/`. Formatting uses
+single quotes and 120-column lines; linting covers pyflakes plus syntax and
+statement errors. Both are configured in `pyproject.toml`.
+
 ```sh
-npm run format       # Apply formatting
-npm run format:check # Check formatting without writing
-npm run lint         # Check lint rules; warnings fail the check
-npm run lint:fix     # Apply safe lint fixes
-npm run check        # Check formatting, lint, and import organization (Biome and Ruff)
-npm run check:fix    # Apply formatting, safe lint fixes, and organize imports
-npm run lint:py      # Lint Python with Ruff (pyflakes and syntax rules)
-npm run format:py    # Format Python with Ruff (not yet enforced)
+npm run format          # Apply formatting
+npm run format:check    # Check formatting without writing
+npm run lint            # Check lint rules; warnings fail the check
+npm run lint:fix        # Apply safe lint fixes
+npm run check           # Check formatting, lint, and import organization (Biome and Ruff)
+npm run check:fix       # Apply formatting (Biome and Ruff), safe lint fixes, and organize imports
+npm run lint:py         # Lint Python with Ruff
+npm run format:py       # Format Python with Ruff
+npm run format:py:check # Check Python formatting without writing
 ```
 
 Run `npm run check`, `npm test`, and `npm run build` before submitting changes.
@@ -96,8 +101,8 @@ GitHub Actions runs `npm ci` and the same three commands on every push and pull
 request, on Node 22.18 and Node 26 (`.github/workflows/ci.yml`).
 Biome respects `.gitignore` and excludes the npm lockfile; imported data,
 credentials, dependencies, and build output are outside its scope. Python files
-are linted by Ruff, a uv dev dependency configured in `pyproject.toml`, and
-covered by the Python tests.
+are formatted and linted by Ruff, a uv dev dependency configured in
+`pyproject.toml`, and covered by the Python tests.
 The configuration permits TypeScript non-null assertions and the existing CSS
 specificity/`!important` patterns used for responsive and accessibility overrides.
 

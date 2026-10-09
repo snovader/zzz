@@ -23,6 +23,5 @@ line-length = 120
 quote-style = "single"
 
 [tool.ruff.lint]
-# Pyflakes and syntax/statement errors. The tests' one-line assertions are intentional.
+# Pyflakes and syntax/statement errors.
 select = ["E4", "E7", "E9", "F"]
-ignore = ["E701", "E702"]
