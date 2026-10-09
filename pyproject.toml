@@ -16,6 +16,11 @@ dev = [
 
 [tool.ruff]
 include = ["scripts/**/*.py", "tests/**/*.py"]
+# Matches the existing code: single quotes (as Biome uses for JavaScript) and ~120-column lines.
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "single"
 
 [tool.ruff.lint]
 # Pyflakes and syntax/statement errors. The tests' one-line assertions are intentional.

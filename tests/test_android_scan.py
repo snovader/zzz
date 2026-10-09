@@ -44,22 +44,40 @@ def disc(level=15, attack='30%', crit='4.8%'):
 
 
 def source(equipped=None):
-    equipped = equipped or {**disc(), 'properties': [{
-        'name': 'HP', 'type': 11103, 'value': '112', 'rolls': 1,
-    }, {
-        'name': 'CRIT DMG', 'type': 21103, 'value': '4.8%', 'rolls': 1,
-    }, {
-        'name': 'PEN', 'type': 23203, 'value': '9', 'rolls': 1,
-    }]}
+    equipped = equipped or {
+        **disc(),
+        'properties': [
+            {
+                'name': 'HP',
+                'type': 11103,
+                'value': '112',
+                'rolls': 1,
+            },
+            {
+                'name': 'CRIT DMG',
+                'type': 21103,
+                'value': '4.8%',
+                'rolls': 1,
+            },
+            {
+                'name': 'PEN',
+                'type': 23203,
+                'value': '9',
+                'rolls': 1,
+            },
+        ],
+    }
     return {
         'uid': '123',
-        'agents': [{
-            'build': {
-                'id': 1011,
-                'name': 'Anby',
-                'discs': [equipped],
-            },
-        }],
+        'agents': [
+            {
+                'build': {
+                    'id': 1011,
+                    'name': 'Anby',
+                    'discs': [equipped],
+                },
+            }
+        ],
     }
 
 
@@ -75,18 +93,12 @@ def observations(attack='30%', confidence=0.96):
         'PEN +1 18',
     ]
     ys = [0.75, 0.71, 0.59, 0.49, 0.40, 0.35, 0.29, 0.22]
-    return [
-        {'text': text, 'confidence': confidence, 'x': 0.73, 'y': y}
-        for text, y in zip(texts, ys)
-    ]
+    return [{'text': text, 'confidence': confidence, 'x': 0.73, 'y': y} for text, y in zip(texts, ys)]
 
 
 def panel(level, main, substats, extra=()):
     texts = ['Feathered Fate', '[51', *extra, level, main, *substats]
-    return [
-        {'text': text, 'confidence': 0.96, 'x': 0.73, 'y': 0.78 - index * 0.06}
-        for index, text in enumerate(texts)
-    ]
+    return [{'text': text, 'confidence': 0.96, 'x': 0.73, 'y': 0.78 - index * 0.06} for index, text in enumerate(texts)]
 
 
 def record(physical_id, value, **extra):
@@ -98,8 +110,10 @@ def record(physical_id, value, **extra):
         'equipped': None,
         'lockState': None,
         'source': {
-            'kind': 'android-ocr', 'scanId': 'd' * 32,
-            'captureId': '4' * 16, 'confidence': 0.9,
+            'kind': 'android-ocr',
+            'scanId': 'd' * 32,
+            'captureId': '4' * 16,
+            'confidence': 0.9,
             'observedRolls': True,
         },
         **extra,
@@ -127,7 +141,8 @@ def staged_item(capture_id, value, reconciliation=None):
         'observedRolls': True,
         'equippedOwner': None,
         'lineCount': 7,
-        'reconciliation': reconciliation or {
+        'reconciliation': reconciliation
+        or {
             'reviewRequired': False,
             'existingCandidates': [],
             'equippedCandidates': [],
@@ -141,14 +156,16 @@ class AndroidOcrTests(unittest.TestCase):
     def test_normalizes_stats_and_retains_observed_roll_counts(self):
         result = android_scan.parse_observations(observations('3O%'), source())
         self.assertEqual(result['issues'], [])
-        self.assertEqual(result['disc']['main_properties'][0], {
-            'name': 'ATK', 'type': 12102, 'value': '30%',
-        })
         self.assertEqual(
-            [
-                (item['type'], item['rolls'], item['upgrades'])
-                for item in result['disc']['properties']
-            ],
+            result['disc']['main_properties'][0],
+            {
+                'name': 'ATK',
+                'type': 12102,
+                'value': '30%',
+            },
+        )
+        self.assertEqual(
+            [(item['type'], item['rolls'], item['upgrades']) for item in result['disc']['properties']],
             [(20103, 2, 1), (21103, 2, 1), (12103, 3, 2), (23203, 2, 1)],
         )
         self.assertTrue(result['observedRolls'])
@@ -194,9 +211,11 @@ class AndroidOcrTests(unittest.TestCase):
         self.assertEqual(unique['decision'], 'equipped:1011:5')
         self.assertEqual(unique['equippedCandidates'][0]['agentId'], 1011)
         duplicate = source(disc())
-        duplicate['agents'].append({
-            'build': {'id': 1021, 'name': 'Billy', 'discs': [copy.deepcopy(disc())]},
-        })
+        duplicate['agents'].append(
+            {
+                'build': {'id': 1021, 'name': 'Billy', 'discs': [copy.deepcopy(disc())]},
+            }
+        )
         ambiguous = android_scan._reconciliation(parsed, duplicate)
         self.assertTrue(ambiguous['reviewRequired'])
         self.assertEqual(len(ambiguous['equippedCandidates']), 2)
@@ -247,24 +266,32 @@ class AndroidOcrValidationTests(unittest.TestCase):
         fresh = self.parse('Level +0/15', 'ATK 7.5%', ['CRIT Rate +0 2.4%', 'CRIT DMG +0 4.8%', 'PEN +0 9'])
         self.assertEqual(fresh['issues'], [])
         short = self.parse(
-            'Level +15/15', 'ATK 30%', ['CRIT Rate +1 4.8%', 'CRIT DMG +1 9.6%', 'ATK +1 38', 'PEN +0 9'],
+            'Level +15/15',
+            'ATK 30%',
+            ['CRIT Rate +1 4.8%', 'CRIT DMG +1 9.6%', 'ATK +1 38', 'PEN +0 9'],
         )
         self.assertIsNone(short['disc'])
         self.assertIn('show 7 rolls, but a +15 disc has 8 or 9', ' '.join(short['issues']))
         early = self.parse(
-            'Level +3/15', 'ATK 12%', ['CRIT Rate +2 7.2%', 'CRIT DMG +0 4.8%', 'ATK +0 19', 'PEN +0 9'],
+            'Level +3/15',
+            'ATK 12%',
+            ['CRIT Rate +2 7.2%', 'CRIT DMG +0 4.8%', 'ATK +0 19', 'PEN +0 9'],
         )
         self.assertIsNone(early['disc'])
         self.assertIn('CRIT Rate shows more rolls than a +3 disc allows', ' '.join(early['issues']))
 
     def test_rank_caps_reject_rolls_and_levels_beyond_the_rarity(self):
         capped = self.parse(
-            'Level +12/12', 'ATK 20%', ['CRIT Rate +5 9.6%', 'CRIT DMG +0 3.2%', 'ATK +0 13', 'PEN +0 6'],
+            'Level +12/12',
+            'ATK 20%',
+            ['CRIT Rate +5 9.6%', 'CRIT DMG +0 3.2%', 'ATK +0 13', 'PEN +0 6'],
         )
         self.assertIsNone(capped['disc'])
         self.assertIn('CRIT Rate has an impossible substat value for A-rank', ' '.join(capped['issues']))
         beyond = self.parse(
-            'Level +15', 'ATK 23.8%', ['CRIT Rate +2 4.8%', 'CRIT DMG +1 6.4%', 'ATK +1 26', 'PEN +1 12'],
+            'Level +15',
+            'ATK 23.8%',
+            ['CRIT Rate +2 4.8%', 'CRIT DMG +1 6.4%', 'ATK +1 26', 'PEN +1 12'],
             extra=('A Rank',),
         )
         self.assertIsNone(beyond['disc'])
@@ -281,15 +308,24 @@ class AndroidReconciliationTests(unittest.TestCase):
         rolled_back = earlier_disc()
         rolled_back['properties'][0] = {'name': 'CRIT Rate', 'type': 20103, 'value': '7.2%', 'rolls': 3}
         withheld = copy.deepcopy(unrelated)
-        current['discInventory'] = {'version': 1, 'items': [
-            record('1' * 32, earlier_disc()),
-            record('2' * 32, unrelated),
-            record('3' * 32, other_slot),
-            record('4' * 32, rolled_back),
-            record('5' * 32, withheld, needsReview={
-                'reason': 'equipped-observation-changed', 'previousAgentId': 1011, 'previousSlot': 5,
-            }),
-        ]}
+        current['discInventory'] = {
+            'version': 1,
+            'items': [
+                record('1' * 32, earlier_disc()),
+                record('2' * 32, unrelated),
+                record('3' * 32, other_slot),
+                record('4' * 32, rolled_back),
+                record(
+                    '5' * 32,
+                    withheld,
+                    needsReview={
+                        'reason': 'equipped-observation-changed',
+                        'previousAgentId': 1011,
+                        'previousSlot': 5,
+                    },
+                ),
+            ],
+        }
         parsed = android_scan.parse_observations(observations(), current)
         result = android_scan._reconciliation(parsed, current)
         self.assertEqual(result['existingCandidates'], ['1' * 32, '5' * 32])
@@ -349,10 +385,12 @@ class SessionTestCase(unittest.TestCase):
 
 class AndroidMergeTests(SessionTestCase):
     def test_identical_physical_discs_remain_distinct(self):
-        session_id = self.save_session([
-            staged_item('1' * 16, disc()),
-            staged_item('2' * 16, copy.deepcopy(disc())),
-        ])
+        session_id = self.save_session(
+            [
+                staged_item('1' * 16, disc()),
+                staged_item('2' * 16, copy.deepcopy(disc())),
+            ]
+        )
         result = android_scan.accept_session(session_id, source(), HASH, keep)['snapshot']
         items = result['discInventory']['items']
         self.assertEqual(len(items), 2)
@@ -378,8 +416,10 @@ class AndroidMergeTests(SessionTestCase):
                     'equipped': None,
                     'lockState': None,
                     'source': {
-                        'kind': 'android-ocr', 'scanId': 'd' * 32,
-                        'captureId': '4' * 16, 'confidence': 0.9,
+                        'kind': 'android-ocr',
+                        'scanId': 'd' * 32,
+                        'captureId': '4' * 16,
+                        'confidence': 0.9,
                         'observedRolls': True,
                     },
                     'needsReview': {
@@ -396,8 +436,10 @@ class AndroidMergeTests(SessionTestCase):
                     'equipped': None,
                     'lockState': None,
                     'source': {
-                        'kind': 'android-ocr', 'scanId': 'e' * 32,
-                        'captureId': '5' * 16, 'confidence': 0.9,
+                        'kind': 'android-ocr',
+                        'scanId': 'e' * 32,
+                        'captureId': '5' * 16,
+                        'confidence': 0.9,
                         'observedRolls': True,
                     },
                 },
@@ -421,8 +463,10 @@ class AndroidMergeTests(SessionTestCase):
         self.assertEqual(result['optimizer'], {'preserved': True})
 
     def test_session_directories_are_owner_only_and_record_the_export_hash(self):
-        with patch.object(android_scan, '_device', return_value={'model': 'Fixture'}), \
-                patch.object(android_scan, 'ocr_status', return_value={'ready': True, 'message': ''}):
+        with (
+            patch.object(android_scan, '_device', return_value={'model': 'Fixture'}),
+            patch.object(android_scan, 'ocr_status', return_value={'ready': True, 'message': ''}),
+        ):
             session = android_scan.create_session('test', 'all', '', source(), source_hash=HASH)
         directory = self.root / session['id']
         self.assertEqual(stat.S_IMODE(self.root.stat().st_mode), 0o700)
@@ -489,10 +533,13 @@ class AndroidMergeTests(SessionTestCase):
 
     def test_upgraded_disc_updates_its_existing_identity(self):
         current = source(earlier_disc())
-        current['discInventory'] = {'version': 1, 'items': [
-            record('b' * 32, earlier_disc(), equipped={'agentId': 1011, 'slot': 5, 'match': 'reviewed'}),
-            record('c' * 32, disc(level=12, attack='25.5%', crit='2.4%')),
-        ]}
+        current['discInventory'] = {
+            'version': 1,
+            'items': [
+                record('b' * 32, earlier_disc(), equipped={'agentId': 1011, 'slot': 5, 'match': 'reviewed'}),
+                record('c' * 32, disc(level=12, attack='25.5%', crit='2.4%')),
+            ],
+        }
         parsed = self.parsed(current)
         item = staged_item('1' * 16, parsed['disc'], android_scan._reconciliation(parsed, current))
         self.assertTrue(item['reconciliation']['reviewRequired'])
@@ -516,16 +563,27 @@ class AndroidMergeTests(SessionTestCase):
             current['discInventory'] = {'version': 1, 'items': [record('b' * 32, disc()), record('c' * 32, disc())]}
             excluded = staged_item('2' * 16, disc())
             excluded['included'] = included
-            items = [staged_item('1' * 16, disc(), {
-                'reviewRequired': False, 'existingCandidates': ['b' * 32],
-                'equippedCandidates': [], 'decision': f'existing:{"b" * 32}',
-            }), excluded]
+            items = [
+                staged_item(
+                    '1' * 16,
+                    disc(),
+                    {
+                        'reviewRequired': False,
+                        'existingCandidates': ['b' * 32],
+                        'equippedCandidates': [],
+                        'decision': f'existing:{"b" * 32}',
+                    },
+                ),
+                excluded,
+            ]
             session_id = self.save_session(items, status='reviewing', automatic=True, verified=True)
             return android_scan.accept_session(session_id, current, HASH, keep)
 
         partial = run(included=False)
         self.assertEqual(partial['removed'], 0)
-        self.assertEqual({item['physicalId'] for item in partial['snapshot']['discInventory']['items']}, {'b' * 32, 'c' * 32})
+        self.assertEqual(
+            {item['physicalId'] for item in partial['snapshot']['discInventory']['items']}, {'b' * 32, 'c' * 32}
+        )
         self.assertEqual(partial['snapshot']['discInventory']['lastScan']['coverage'], 'partial')
         self.assertFalse(partial['snapshot']['discInventory']['lastScan']['coverageVerified'])
         self.assertIn('Excluded captures made this a partial scan', partial['session']['message'])
@@ -560,8 +618,10 @@ class AndroidMergeTests(SessionTestCase):
             self.assertFalse(worker.is_alive(), 'accept must not wait for OCR')
             return self.parsed()
 
-        with patch.object(android_scan, 'stable_capture', return_value=(b'png', (2340, 1080), 'new')), \
-                patch.object(android_scan, 'parse_screenshot', side_effect=ocr_while_accepting):
+        with (
+            patch.object(android_scan, 'stable_capture', return_value=(b'png', (2340, 1080), 'new')),
+            patch.object(android_scan, 'parse_screenshot', side_effect=ocr_while_accepting),
+        ):
             with self.assertRaisesRegex(android_scan.AndroidScanError, 'no longer accepting captures'):
                 android_scan.capture_item(session_id, source(), HASH)
         session = self.load()

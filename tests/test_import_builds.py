@@ -21,9 +21,16 @@ class FakeClient:
         self.bangboo_error = bangboo_error
 
     async def get_game_accounts(self):
-        return [genshin.models.GenshinAccount(
-            game_biz='nap_global', game_uid=123, level=60, nickname='Example',
-            region='prod_gf_eu', region_name='Europe')]
+        return [
+            genshin.models.GenshinAccount(
+                game_biz='nap_global',
+                game_uid=123,
+                level=60,
+                nickname='Example',
+                region='prod_gf_eu',
+                region_name='Europe',
+            )
+        ]
 
     async def get_zzz_agents(self, uid):
         return [ZZZPartialAgent.model_validate(self.raw)]
@@ -53,8 +60,11 @@ class ImportTests(unittest.TestCase):
 
     def run_import(self):
         stderr = io.StringIO()
-        with patch.object(import_builds.genshin, 'Client', return_value=self.client) as client, \
-                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+        with (
+            patch.object(import_builds.genshin, 'Client', return_value=self.client) as client,
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(stderr),
+        ):
             try:
                 code = asyncio.run(import_builds.import_builds())
             finally:
@@ -63,8 +73,13 @@ class ImportTests(unittest.TestCase):
 
     def saved_with_preferences(self):
         source = fixture()
-        source['optimizer'] = {'version': 1, 'profiles': {}, 'lockedAgents': [1011],
-                               'lockedDiscs': [], 'discSnapshot': 'saved'}
+        source['optimizer'] = {
+            'version': 1,
+            'profiles': {},
+            'lockedAgents': [1011],
+            'lockedDiscs': [],
+            'discSnapshot': 'saved',
+        }
         return source
 
     def test_valid_previous_preferences_are_carried_forward(self):
@@ -77,8 +92,13 @@ class ImportTests(unittest.TestCase):
         outdated = self.saved_with_preferences()
         outdated['agents'][0]['build']['level'] = 1  # No longer matches its raw response.
         other_account = {**self.saved_with_preferences(), 'uid': '999'}
-        for previous in [b'{"schemaVersion": 1, "agents": [', b'\xff', b'[]',
-                         json.dumps(outdated).encode(), json.dumps(other_account).encode()]:
+        for previous in [
+            b'{"schemaVersion": 1, "agents": [',
+            b'\xff',
+            b'[]',
+            json.dumps(outdated).encode(),
+            json.dumps(other_account).encode(),
+        ]:
             with self.subTest(previous=previous[:40]):
                 self.latest.write_bytes(previous)
                 existing = set((self.root / 'data/imports').glob('unusable-before-import-*.json'))
@@ -114,10 +134,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.run_import()[0], import_builds.EXIT_PARTIAL)
 
     def test_missing_configuration_fails_before_contacting_hoyolab(self):
-        for env in ["HOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
-                    "ZZZ_UID=\nHOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
-                    "ZZZ_UID=example\nHOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
-                    "ZZZ_UID=123\nHOYOLAB_COOKIES=''\n"]:
+        for env in [
+            "HOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
+            "ZZZ_UID=\nHOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
+            "ZZZ_UID=example\nHOYOLAB_COOKIES='ltoken_v2=private-test-value'\n",
+            "ZZZ_UID=123\nHOYOLAB_COOKIES=''\n",
+        ]:
             (self.root / '.env').write_text(env)
             with self.subTest(env=env):
                 code, stderr = self.run_import()

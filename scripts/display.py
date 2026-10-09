@@ -1,4 +1,5 @@
 """Project only recommendation and roll metadata from retained HoYoLAB responses."""
+
 from copy import deepcopy
 import math
 
@@ -35,14 +36,18 @@ def public_agent(entry):
                 stats.append(dict(type=stat_id, name=name, systemId=system_id))
                 seen.add(stat_id)
     equip = raw.get('equip')
-    raw_discs = {(d.get('equipment_type'), d.get('id')): d
-                 for d in (equip if isinstance(equip, list) else []) if isinstance(d, dict)}
+    raw_discs = {
+        (d.get('equipment_type'), d.get('id')): d
+        for d in (equip if isinstance(equip, list) else [])
+        if isinstance(d, dict)
+    }
     for disc in build.get('discs', []):
         source = raw_discs.get((disc['position'], disc['id']), {})
         for field in ('main_properties', 'properties'):
             items = source.get(field)
-            properties = {p.get('property_id'): p for p in (items if isinstance(items, list) else [])
-                          if isinstance(p, dict)}
+            properties = {
+                p.get('property_id'): p for p in (items if isinstance(items, list) else []) if isinstance(p, dict)
+            }
             for stat in disc[field]:
                 prop = properties.get(stat['type'], {})
                 # Never attach metadata to a different observation or value.
@@ -60,10 +65,14 @@ def public_agent(entry):
                     if rolls is not None and upgrades is not None and rolls == upgrades + 1:
                         stat.update(rolls=rolls, upgrades=upgrades)
         complete = bool(disc['properties']) and all(
-            'recommended' in s and (not s['recommended'] or 'rolls' in s)
-            for s in disc['properties'])
-        disc['recommendedRolls'] = sum(s['rolls'] for s in disc['properties'] if s.get('recommended')) if complete else None
-        disc['recommendedUpgrades'] = sum(s['upgrades'] for s in disc['properties'] if s.get('recommended')) if complete else None
+            'recommended' in s and (not s['recommended'] or 'rolls' in s) for s in disc['properties']
+        )
+        disc['recommendedRolls'] = (
+            sum(s['rolls'] for s in disc['properties'] if s.get('recommended')) if complete else None
+        )
+        disc['recommendedUpgrades'] = (
+            sum(s['upgrades'] for s in disc['properties'] if s.get('recommended')) if complete else None
+        )
     if isinstance(recommended, list):
         complete = all(d['recommendedRolls'] is not None for d in build.get('discs', []))
         build['recommendations'] = dict(
