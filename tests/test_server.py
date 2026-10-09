@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
-from scripts import server
+from scripts import android_common, android_sessions, server
 
 
 class LocalApiTests(unittest.TestCase):
@@ -420,19 +420,19 @@ class LocalApiTests(unittest.TestCase):
             with (
                 patch.object(server, 'ROOT', root),
                 patch.object(server.storage, 'ROOT', root),
-                patch.object(server.android_scan, 'SCAN_ROOT', root / 'data/android-scans'),
+                patch.object(android_common, 'SCAN_ROOT', root / 'data/android-scans'),
             ):
-                server.android_scan._save_session(session)
+                android_sessions._save_session(session)
                 before = latest.read_text()
                 self.assertEqual(
                     self.request('POST', path, headers, '{}'),
                     (422, {'error': 'The scanned inventory contains an invalid Drive Disc.'}),
                 )
                 self.assertEqual(latest.read_text(), before)
-                self.assertEqual(server.android_scan._load_session('a' * 32)['status'], 'reviewing')
+                self.assertEqual(android_sessions._load_session('a' * 32)['status'], 'reviewing')
 
                 session['items'] = [test_android_scan.staged_item('1' * 16, test_android_scan.disc())]
-                server.android_scan._save_session(session)
+                android_sessions._save_session(session)
                 status, body = self.request('POST', path, headers, '{}')
                 self.assertEqual((status, body['status']), (200, 'accepted'))
                 stored = json.loads(latest.read_text())

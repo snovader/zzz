@@ -7,21 +7,20 @@ import math
 import re
 
 try:
-    from scripts import android_scan, storage
+    from scripts import disc_rules, storage
 except ModuleNotFoundError:
-    import android_scan
+    import disc_rules
     import storage
 
 
 def editor_catalog():
     return {
         'stats': [
-            dict(type=type_id, name=name, percent=percent)
-            for (name, percent), type_id in android_scan.STAT_TYPES.items()
+            dict(type=type_id, name=name, percent=percent) for (name, percent), type_id in disc_rules.STAT_TYPES.items()
         ],
-        'substatUnits': android_scan.SUBSTAT_UNITS,
-        'mainProgression': android_scan.MAIN_START_STEP,
-        'slotMains': {slot: sorted(types) for slot, types in android_scan.SLOT_MAINS.items()},
+        'substatUnits': disc_rules.SUBSTAT_UNITS,
+        'mainProgression': disc_rules.MAIN_START_STEP,
+        'slotMains': {slot: sorted(types) for slot, types in disc_rules.SLOT_MAINS.items()},
     }
 
 
@@ -74,7 +73,7 @@ def replacement_disc(original, changes):
     maximum = {'S': 15, 'A': 12, 'B': 9}[rarity]
     if type(level) is not int or not 0 <= level <= maximum:
         raise storage.SnapshotError(f'Level must be between 0 and {maximum}.')
-    definitions = {type_id: (name, percent) for (name, percent), type_id in android_scan.STAT_TYPES.items()}
+    definitions = {type_id: (name, percent) for (name, percent), type_id in disc_rules.STAT_TYPES.items()}
 
     def stat(value, main=False):
         if not isinstance(value, dict) or set(value) != {'type', 'value'}:
@@ -94,9 +93,9 @@ def replacement_disc(original, changes):
         name, percent = definitions[type_id]
         result = dict(type=type_id, name=name, value=f'{number:g}' + ('%' if percent else ''))
         if main:
-            if type_id not in android_scan.SLOT_MAINS[original['position']]:
+            if type_id not in disc_rules.SLOT_MAINS[original['position']]:
                 raise storage.SnapshotError('That main stat is not available for this slot.')
-            expected = android_scan._main_expected(rarity, type_id, level)
+            expected = disc_rules._main_expected(rarity, type_id, level)
             displayed = (
                 {math.floor(expected * 10 + 1e-6) / 10, round(expected, 1)}
                 if percent and expected is not None
@@ -107,7 +106,7 @@ def replacement_disc(original, changes):
             if not any(abs(number - value) < 1e-6 for value in displayed):
                 raise storage.SnapshotError('The main-stat value does not match the selected level.')
         else:
-            unit = android_scan.SUBSTAT_UNITS[rarity].get(type_id)
+            unit = disc_rules.SUBSTAT_UNITS[rarity].get(type_id)
             rolls = round(number / unit) if unit else 0
             if not unit or not 1 <= rolls <= 6 or abs(number - unit * rolls) > 1e-6:
                 raise storage.SnapshotError(f'{name} is not a possible substat value for this rank.')
