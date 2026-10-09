@@ -1,12 +1,15 @@
 import copy
 import json
+import os
 from pathlib import Path
+import stat
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from genshin.models.zzz import ZZZFullAgent, ZZZPartialAgent
-from scripts import storage
+from scripts import import_builds, storage
 
 
 def fixture():
@@ -41,6 +44,14 @@ class StorageTests(unittest.TestCase):
     def test_config_exposes_only_public_client_and_uid(self):
         self.assertEqual(storage.config(), {'uid':'123', 'googleClientId':''})
 
+    def test_config_requires_a_numeric_uid_instead_of_a_fallback(self):
+        for line in ['', 'ZZZ_UID=\n', "ZZZ_UID=''\n", 'ZZZ_UID=example\n', 'ZZZ_UID=\u0661\u0662\u0663\n', 'ZZZ_UID=0123\n']:
+            (self.root / '.env').write_text(line)
+            with self.assertRaisesRegex(storage.ConfigError, 'ZZZ_UID'):
+                storage.config()
+        with self.assertRaises(storage.ConfigError):
+            storage.export_snapshot()
+
     def test_export_round_trip_retains_raw_and_strips_unknown_fields(self):
         source = fixture()
         source['cookies'] = 'private-test-value'
@@ -67,6 +78,124 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(backups[0].read_bytes(),before)
         self.assertEqual(json.loads(self.latest.read_text())['account']['nickname'],'Restored')
         self.assertEqual(self.latest.stat().st_mode & 0o777,0o600)
+
+    def test_unusable_local_file_can_be_replaced_only_with_an_explicit_null_hash(self):
+        archive = storage.export_snapshot()['payload']
+        outdated = fixture()
+        outdated['agents'][0]['build']['level'] = 1  # No longer what the model produces.
+        corrupt = [b'{"schemaVersion": 1, "uid": "12', b'\xff\xfe', b'[]', json.dumps(outdated).encode(),
+                   json.dumps({**fixture(), 'uid': '999'}).encode()]
+        backups = self.root / 'data/imports'
+        for before in corrupt:
+            self.latest.write_bytes(before)
+            with self.assertRaisesRegex(storage.LocalDataError, 'Refresh builds or load a saved version'):
+                storage.export_snapshot()
+            with self.assertRaises(storage.ConflictError):
+                storage.restore_snapshot(archive, 'any-previous-hash')
+            self.assertEqual(self.latest.read_bytes(), before)
+            existing = set(backups.glob('before-drive-load-*.json'))
+            storage.restore_snapshot(archive, None)
+            [backup] = set(backups.glob('before-drive-load-*.json')) - existing
+            self.assertEqual(backup.read_bytes(), before)
+            self.assertEqual(storage.export_snapshot()['payload'], archive)
+        # A valid local file still needs its current hash.
+        with self.assertRaisesRegex(storage.ConflictError, 'Local builds changed'):
+            storage.restore_snapshot(archive, None)
+
+    def test_restore_without_a_local_file_uses_a_null_hash(self):
+        archive = storage.export_snapshot()['payload']
+        self.latest.unlink()
+        storage.restore_snapshot(archive, None)
+        self.assertEqual(storage.export_snapshot()['payload'], archive)
+        self.assertEqual(list((self.root / 'data/imports').glob('before-drive-load-*.json')), [])
+
+    def test_optimizer_saves_distinguish_stale_damaged_and_invalid_requests(self):
+        settings = {'version': 1, 'profiles': {}, 'lockedAgents': [], 'lockedDiscs': [], 'discSnapshot': 'saved'}
+        current = storage.export_snapshot()['hash']
+        with self.assertRaisesRegex(storage.ConflictError, 'changed'):
+            storage.save_optimizer(settings, 'stale')
+        with self.assertRaises(storage.SnapshotError) as invalid:
+            storage.save_optimizer({**settings, 'version': 2}, current)
+        self.assertNotIsInstance(invalid.exception, storage.ConflictError)
+        self.assertIn('Invalid optimizer preferences', str(invalid.exception))
+        self.latest.write_text('{')
+        with self.assertRaises(storage.LocalDataError):
+            storage.save_optimizer(settings, current)
+
+    def test_restored_values_the_app_cannot_display_are_rejected(self):
+        variants = []
+        for plan in ['x', 1, ['ER_S']]:
+            source = fixture()
+            source['agents'][0]['raw']['equip_plan_info'] = plan
+            variants.append((f'equip_plan_info={plan!r}', source))
+        for key, value in [('nickname', 5), ('nickname', None), ('level', True), ('level', '60'),
+                           ('server', ['prod_gf_eu']), ('uid', True)]:
+            source = fixture()
+            source['account'][key] = value
+            variants.append((f'account.{key}={value!r}', source))
+        for account in [None, [], 'Example']:
+            variants.append((f'account={account!r}', {**fixture(), 'account': account}))
+        reviewed = self.inventory_item('b' * 32)
+        reviewed['needsReview'] = {'reason': 'equipped-observation-changed', 'previousAgentId': 1011, 'previousSlot': True}
+        digits = self.inventory_item('b' * 32)
+        digits['disc']['properties'][2]['value'] = '\u0665\u0667'  # Arabic-Indic 57
+        for label, item in [('previousSlot=True', reviewed), ('non-ASCII digits', digits)]:
+            variants.append((label, {**fixture(), 'discInventory': {'version': 1, 'items': [item]}}))
+        before = self.latest.read_bytes()
+        current = storage.export_snapshot()['hash']
+        for label, source in variants:
+            with self.subTest(label):
+                self.latest.write_bytes(before)
+                with self.assertRaises(storage.SnapshotError):
+                    storage.restore_snapshot(json.dumps(source), current)
+                self.assertEqual(self.latest.read_bytes(), before)
+        plan = fixture()
+        plan['agents'][0]['raw']['equip_plan_info'] = None
+        storage.validate_snapshot(plan, '123')
+
+    def test_boolean_slots_are_not_slot_one(self):
+        item = self.inventory_item('b' * 32, equipped=True)
+        item['disc']['position'] = 1
+        agents = [{'build': {'id': 1011, 'discs': [item['disc']]}}]
+        item['equipped']['slot'] = 1
+        storage.validate_disc_inventory({'version': 1, 'items': [item]}, agents)
+        item['equipped']['slot'] = True  # True == 1 and hashes like it, so it matched slot 1.
+        with self.assertRaisesRegex(storage.SnapshotError, 'equipped match'):
+            storage.validate_disc_inventory({'version': 1, 'items': [item]}, agents)
+
+    def test_write_snapshot_flushes_the_file_then_replaces_then_flushes_the_directory(self):
+        events = []
+        replace = os.replace
+
+        def flush(fd):
+            events.append('directory' if stat.S_ISDIR(os.fstat(fd).st_mode) else 'file')
+
+        def recorded_replace(source, destination):
+            events.append('replace')
+            replace(source, destination)
+
+        with patch.object(import_builds, '_flush_to_disk', side_effect=flush), \
+                patch.object(import_builds.os, 'replace', side_effect=recorded_replace):
+            storage.write_snapshot(self.latest, 'Pr\u00f6xy\n')
+            storage.write_snapshot(self.latest, b'bytes\n')
+        self.assertEqual(events, ['file', 'replace', 'directory'] * 2)
+        self.assertEqual(self.latest.read_bytes(), b'bytes\n')
+        self.assertEqual(self.latest.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([path.name for path in self.latest.parent.iterdir() if path.name.startswith('.import-')], [])
+
+    def test_flush_prefers_full_fsync_and_falls_back_to_fsync(self):
+        calls = []
+        fake = SimpleNamespace(F_FULLFSYNC=51, fcntl=lambda fd, command: calls.append(command))
+        with patch.object(import_builds, 'fcntl', fake), patch.object(import_builds.os, 'fsync') as fsync:
+            import_builds._flush_to_disk(7)
+            self.assertEqual(calls, [51])
+            fsync.assert_not_called()
+            fake.fcntl = lambda fd, command: (_ for _ in ()).throw(OSError('unsupported'))
+            import_builds._flush_to_disk(7)
+            fsync.assert_called_once_with(7)
+        with patch.object(import_builds, 'fcntl', None), patch.object(import_builds.os, 'fsync') as fsync:
+            import_builds._flush_to_disk(7)
+            fsync.assert_called_once_with(7)
 
     def test_invalid_snapshots_cannot_replace_local_builds(self):
         original = fixture()

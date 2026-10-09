@@ -133,7 +133,7 @@ export interface Snapshot {
 export interface ImportState {
     running: boolean;
     message: string;
-    outcome: 'success' | 'error' | null;
+    outcome: 'success' | 'warning' | 'error' | null;
     finishedAt: string | null;
     token: string;
 }

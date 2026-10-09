@@ -2,12 +2,14 @@
 
 import asyncio
 from collections import Counter
+import copy
 from datetime import datetime, timezone
 import json
 import logging
 import os
 from pathlib import Path
 from http.cookies import SimpleCookie
+import re
 import sys
 import tempfile
 
@@ -15,19 +17,56 @@ from dotenv import dotenv_values
 import genshin
 from genshin.models.zzz import ZZZFullAgent
 
+try:
+    import fcntl
+except ImportError:  # Windows has no fcntl; os.fsync is the best available there.
+    fcntl = None
+
 ROOT = Path(__file__).resolve().parents[1]
 
+# Exit codes interpreted by scripts/server.py. 1 means HoYoLAB rejected the
+# session or the import failed before anything was saved.
+EXIT_PARTIAL = 2
+EXIT_LOCAL_DATA_SET_ASIDE = 3
+EXIT_CONFIG = 4
 
-def write_snapshot(path: Path, payload: str) -> None:
-    """Replace atomically, keeping local account snapshots owner-readable only."""
+
+def configured_uid(config) -> str | None:
+    """The ZZZ UID from .env, or None when it is missing or not a plain number."""
+    uid = (config.get("ZZZ_UID") or "").strip()
+    return uid if re.fullmatch(r"[1-9][0-9]{0,19}", uid) else None
+
+
+def _flush_to_disk(fd: int) -> None:
+    # On macOS fsync() can leave data in the drive's cache; F_FULLFSYNC flushes it.
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        try:
+            fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+            return
+        except OSError:
+            pass  # Unsupported by this file system; fall back to fsync.
+    os.fsync(fd)
+
+
+def write_snapshot(path: Path, payload: str | bytes) -> None:
+    """Replace atomically and durably, keeping local account snapshots owner-readable only."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".import-")
     try:
-        with os.fdopen(fd, "w") as stream:
-            stream.write(payload)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload.encode() if isinstance(payload, str) else payload)
+            stream.flush()
+            _flush_to_disk(stream.fileno())
         os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
+    if os.name == "posix":
+        # Persist the rename too, or a crash can bring back the old entry.
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            _flush_to_disk(directory)
+        finally:
+            os.close(directory)
 
 
 def refresh_disc_inventory(inventory: dict, agents: list[dict]) -> dict:
@@ -83,13 +122,46 @@ def preserve_local_data(snapshot: dict, previous: dict, uid: int) -> None:
         snapshot['summary'] = validate_snapshot(snapshot, uid)['summary']
 
 
+def merge_previous_local_data(snapshot: dict, latest_path: Path, uid: int, stamp: str) -> Path | None:
+    """Carry preferences, corrections and scans forward from the previous latest.json.
+
+    A previous file that is unreadable, for another UID or no longer valid is
+    backed up and left out rather than failing the import. Returns that backup.
+    """
+    try:
+        from scripts.storage import SnapshotError
+    except ModuleNotFoundError:
+        from storage import SnapshotError
+    try:
+        previous_bytes = latest_path.read_bytes()
+    except FileNotFoundError:
+        return None
+    merged = copy.deepcopy(snapshot)
+    try:
+        previous = json.loads(previous_bytes)
+        if not isinstance(previous, dict):
+            raise SnapshotError('The previous snapshot is not an object.')
+        preserve_local_data(merged, previous, uid)
+    except (SnapshotError, ValueError):
+        backup = ROOT / "data" / "imports" / f"unusable-before-import-{stamp}.json"
+        write_snapshot(backup, previous_bytes)
+        return backup
+    snapshot.clear()
+    snapshot.update(merged)
+    return None
+
+
 async def import_builds() -> int:
     config = dotenv_values(ROOT / ".env", interpolate=False)
     cookie_header = config.get("HOYOLAB_COOKIES", "")
     if not cookie_header:
         print("HOYOLAB_COOKIES is empty in .env.", file=sys.stderr)
-        return 1
-    uid = int(config.get("ZZZ_UID") or "1506673790")
+        return EXIT_CONFIG
+    uid_text = configured_uid(config)
+    if uid_text is None:
+        print("ZZZ_UID is missing or invalid in .env. Set it to your numeric ZZZ UID.", file=sys.stderr)
+        return EXIT_CONFIG
+    uid = int(uid_text)
     started = datetime.now(timezone.utc)
     snapshot = {
         "schemaVersion": 1,
@@ -143,6 +215,8 @@ async def import_builds() -> int:
     try:
         bangboos = await asyncio.wait_for(client.get_bangboos(uid=uid), timeout=30)
         snapshot["bangboos"] = [buddy.model_dump(mode="json") for buddy in bangboos]
+    except (genshin.InvalidCookies, genshin.DataNotPublic):
+        raise
     except Exception as error:
         snapshot["failures"].append({"component": "bangboos", "errorType": type(error).__name__})
 
@@ -158,27 +232,45 @@ async def import_builds() -> int:
         "bangboos": len(snapshot["bangboos"]),
         "repeatedDiscSourceIds": sum(count > 1 for count in source_ids.values()),
     }
+    stamp = started.strftime("%Y%m%dT%H%M%S%fZ")
+    if snapshot["complete"]:
+        try:
+            from scripts.storage import SnapshotError, validate_snapshot
+        except ModuleNotFoundError:
+            from storage import SnapshotError, validate_snapshot
+        try:
+            # A response the app cannot read must not replace the last good import.
+            validate_snapshot(snapshot, uid)
+        except SnapshotError as error:
+            snapshot["failures"].append({"component": "validation", "errorType": type(error).__name__})
+            snapshot["complete"] = False
+            print("Imported data failed validation; data/latest.json was not replaced.", flush=True)
     # Preferences belong to the account. Individual locks remain scoped to the
     # old observation and are ignored by the UI after a new equipment import.
-    latest_path = ROOT / 'data/latest.json'
-    if snapshot['complete'] and latest_path.exists():
-        previous = json.loads(latest_path.read_text())
-        if str(previous.get('uid')) == str(uid):
-            preserve_local_data(snapshot, previous, uid)
+    set_aside = None
+    if snapshot["complete"]:
+        set_aside = merge_previous_local_data(snapshot, ROOT / "data" / "latest.json", uid, stamp)
     payload = json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n"
     cookies = SimpleCookie()
     cookies.load(cookie_header)
     for name, morsel in cookies.items():
         if "token" in name.lower() and morsel.value and morsel.value in payload:
             raise ValueError("Credential detected in output; refusing to write")
-    stamp = started.strftime("%Y%m%dT%H%M%S%fZ")
     destination = ROOT / "data" / "imports" / f"{uid}-{stamp}.json"
     write_snapshot(destination, payload)
     if snapshot["complete"]:
         write_snapshot(ROOT / "data" / "latest.json", payload)
     print(json.dumps(snapshot["summary"]))
     print(f"Saved {'complete' if snapshot['complete'] else 'partial'} snapshot: {destination}")
-    return 0 if snapshot["complete"] else 2
+    if set_aside is not None:
+        print(
+            "The previous data/latest.json was unreadable, for another UID or no longer supported. "
+            f"It was backed up to {set_aside}; its preferences, disc corrections and scanned "
+            "inventory were not carried over.",
+            file=sys.stderr,
+        )
+        return EXIT_LOCAL_DATA_SET_ASIDE
+    return 0 if snapshot["complete"] else EXIT_PARTIAL
 
 
 if __name__ == "__main__":

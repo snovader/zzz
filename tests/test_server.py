@@ -131,8 +131,130 @@ class LocalApiTests(unittest.TestCase):
     def test_export_failure_does_not_leak_details(self):
         with patch.object(server.storage,'export_snapshot',side_effect=ValueError('private-test-value')):
             status,body=self.request('GET','/api/storage/export')
-        self.assertEqual(status,422)
+        self.assertEqual(status,500)
         self.assertNotIn('private-test-value',json.dumps(body))
+
+    def isolated_root(self, source=None):
+        import test_storage
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / 'data').mkdir()
+        (root / '.env').write_text('ZZZ_UID=123\n')
+        (root / 'data/latest.json').write_text(json.dumps(source or test_storage.fixture()))
+        for target in (server, server.storage):
+            root_patch = patch.object(target, 'ROOT', root)
+            root_patch.start()
+            self.addCleanup(root_patch.stop)
+        return root
+
+    HEADERS = {'Origin': 'http://127.0.0.1:5173', 'X-Import-Token': server.TOKEN}
+
+    def test_missing_uid_and_damaged_local_file_get_actionable_errors(self):
+        root = self.isolated_root()
+        (root / '.env').write_text('')
+        for path in ('/api/config', '/api/storage/export'):
+            status, body = self.request('GET', path)
+            self.assertEqual(status, 503)
+            self.assertIn('ZZZ_UID', body['error'])
+        (root / '.env').write_text('ZZZ_UID=123\n')
+        (root / 'data/latest.json').write_text('{"schemaVersion": 1, "uid"')
+        status, body = self.request('GET', '/api/storage/export')
+        self.assertEqual(status, 409)
+        self.assertIn('load a saved version', body['error'])
+
+    def test_restore_over_a_damaged_local_file_needs_an_explicit_null_hash(self):
+        root = self.isolated_root()
+        archive = self.request('GET', '/api/storage/export')[1]['payload']
+        (root / 'data/latest.json').write_text('{"truncated": ')
+        path = '/api/storage/restore'
+        self.assertEqual(self.request('POST', path, self.HEADERS, json.dumps({'payload': archive}))[0], 422)
+        status, body = self.request('POST', path, self.HEADERS, json.dumps({'payload': archive, 'expectedHash': 'old'}))
+        self.assertEqual(status, 409)
+        self.assertIn('Local builds changed', body['error'])
+        self.assertEqual(self.request('POST', path, self.HEADERS, json.dumps({'payload': archive, 'expectedHash': None})),
+                         (200, {'restored': True}))
+        self.assertEqual(self.request('GET', '/api/storage/export')[1]['payload'], archive)
+        [backup] = (root / 'data/imports').glob('before-drive-load-*.json')
+        self.assertEqual(backup.read_text(), '{"truncated": ')
+
+    def test_validation_failures_are_422_and_stale_writes_are_409(self):
+        import test_storage
+        source = test_storage.fixture()
+        item = test_storage.StorageTests.inventory_item('a' * 32)
+        source['discInventory'] = {'version': 1, 'items': [item]}
+        self.isolated_root(source)
+        current = self.request('GET', '/api/storage/export')[1]['hash']
+        settings = {'version': 1, 'profiles': {}, 'lockedAgents': [], 'lockedDiscs': [], 'discSnapshot': 'saved'}
+
+        def post(path, body):
+            return self.request('POST', path, self.HEADERS, json.dumps(body))
+
+        status, body = post('/api/optimizer', {'settings': {**settings, 'version': 2}, 'expectedHash': current})
+        self.assertEqual((status, body['error']), (422, 'Invalid optimizer preferences. Reload and try again.'))
+        self.assertEqual(post('/api/optimizer', {'settings': settings, 'expectedHash': 'stale'})[0], 409)
+        self.assertEqual(post('/api/optimizer', {'settings': settings})[0], 422)
+        edit = dict(action='edit', key='physical:' + 'a' * 32, expectedHash=current, expectedDisc=item['disc'],
+                    changes=dict(level=99, main=dict(type=12102, value='30'), substats=[]))
+        status, body = post('/api/discs/edit', edit)
+        self.assertEqual((status, body['error']), (422, 'Level must be between 0 and 15.'))
+        self.assertEqual(post('/api/discs/edit', {**edit, 'expectedHash': 'stale'})[0], 409)
+        self.assertEqual(post('/api/discs/edit', {**edit, 'key': '1011:9'})[0], 409)
+        self.assertEqual(self.request('GET', '/api/storage/export')[1]['hash'], current)
+
+    def test_request_bodies_are_read_before_taking_the_lock(self):
+        read_while_locked = []
+        original = server.Handler.body
+
+        def body(handler, *args, **kwargs):
+            read_while_locked.append(server.LOCK.locked())
+            return original(handler, *args, **kwargs)
+
+        with patch.object(server.Handler, 'body', body), \
+                patch.object(server.storage, 'save_optimizer'), \
+                patch.object(server.storage, 'restore_snapshot'), \
+                patch.object(server.disc_edits, 'mutate', return_value={'saved': True}):
+            for path in ('/api/optimizer', '/api/storage/restore', '/api/discs/edit'):
+                payload = {'settings': {}, 'payload': '', 'expectedHash': None}
+                self.assertEqual(self.request('POST', path, self.HEADERS, json.dumps(payload))[0], 200)
+            self.assertEqual(self.request('POST', '/api/optimizer', self.HEADERS, '{')[0], 400)
+        self.assertEqual(read_while_locked, [False] * 4)
+
+    def test_import_exit_codes_produce_distinct_messages(self):
+        class Process:
+            def __init__(self, code):
+                self.code = code
+                self.stdout = iter(['Imported 1/1: Example\n'])
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def wait(self):
+                return self.code
+
+        results = {}
+        for code in (0, 1, 2, 3, 4):
+            with patch.dict(server.STATE), patch.object(server.subprocess, 'Popen', return_value=Process(code)):
+                server.run_import()
+                results[code] = (server.STATE['outcome'], server.STATE['message'])
+        self.assertEqual(results[0][0], 'success')
+        self.assertEqual(results[3][0], 'warning')
+        self.assertIn('backed up', results[3][1])
+        self.assertIn('ZZZ_UID', results[4][1])
+        self.assertIn('cookies', results[1][1])
+        self.assertEqual(len({message for _, message in results.values()}), 5)
+
+    def test_unusable_retained_recommendations_do_not_break_the_builds_view(self):
+        import test_storage
+        source = server.storage.validate_snapshot(test_storage.fixture(), '123')
+        source['agents'][0]['raw']['equip_plan_info'] = 'x'  # As written before validation existed.
+        self.isolated_root(source)
+        status, body = self.request('GET', '/api/builds')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['agents'][0]['id'], 1011)
 
     def test_android_api_exposes_only_fixed_scan_operations(self):
         status = {'adb': {'installed': True}, 'devices': [], 'ocr': {'ready': True}}

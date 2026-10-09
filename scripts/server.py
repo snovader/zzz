@@ -12,13 +12,13 @@ from threading import Thread
 try:
     from scripts import android_scan, disc_edits, storage
     from scripts.display import public_agent
-    from scripts.import_builds import write_snapshot
+    from scripts.import_builds import EXIT_CONFIG, EXIT_LOCAL_DATA_SET_ASIDE, EXIT_PARTIAL, write_snapshot
 except ModuleNotFoundError:
     import android_scan
     import disc_edits
     import storage
     from display import public_agent
-    from import_builds import write_snapshot
+    from import_builds import EXIT_CONFIG, EXIT_LOCAL_DATA_SET_ASIDE, EXIT_PARTIAL, write_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = secrets.token_urlsafe(32)
@@ -47,6 +47,28 @@ def public_snapshot(path=None):
     }
 
 
+def error_status(error):
+    """HTTP status for a storage.SnapshotError, whose message is safe to show."""
+    if isinstance(error, storage.ConfigError):
+        return 503
+    if isinstance(error, storage.ConflictError):
+        return 409
+    return 422
+
+
+# Fixed messages for local-data writes that fail outside the validators.
+INVALID_REQUEST = {
+    '/api/storage/restore': 'The saved version could not be loaded. Your previous builds are preserved.',
+    '/api/optimizer': 'The preferences could not be saved. Reload and try again.',
+    '/api/discs/edit': 'The disc could not be saved. Reload and check the entered values.',
+}
+WRITE_FAILED = {
+    '/api/storage/restore': 'The saved version could not be written. Your previous builds are preserved.',
+    '/api/optimizer': 'The preferences could not be written. Your previous builds are preserved.',
+    '/api/discs/edit': 'The disc could not be written. Your previous builds are preserved.',
+}
+
+
 def run_import():
     outcome, message = "error", "Import stopped unexpectedly. Your previous builds are still available."
     try:
@@ -62,8 +84,15 @@ def run_import():
             code = process.wait()
         if code == 0:
             outcome, message = "success", "All equipped builds refreshed."
-        elif code == 2:
+        elif code == EXIT_PARTIAL:
             message = "Some data could not be imported. Your previous complete import is still shown. Try again."
+        elif code == EXIT_LOCAL_DATA_SET_ASIDE:
+            outcome = "warning"
+            message = ("Builds refreshed, but the previous local builds file could not be read for this UID. "
+                       "It was backed up to data/imports/; its optimizer preferences, disc corrections and "
+                       "scanned inventory were not carried over.")
+        elif code == EXIT_CONFIG:
+            message = "Set HOYOLAB_COOKIES and a numeric ZZZ_UID in .env, then try again."
         else:
             message = "Import failed. Check your HoYoLAB session cookies and connection, then try again."
     except Exception:
@@ -132,21 +161,26 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         if self.path == "/api/config":
-            self.reply(200, storage.config())
+            try:
+                self.reply(200, storage.config())
+            except storage.ConfigError as error:
+                self.reply(error_status(error), {"error": str(error)})
         elif self.path == "/api/storage/export":
             try:
                 self.reply(200, storage.export_snapshot())
             except FileNotFoundError:
                 self.reply(404, {"error": "Import your builds before saving to Google Drive."})
+            except storage.SnapshotError as error:
+                self.reply(error_status(error), {"error": str(error)})
             except Exception:
-                self.reply(422, {"error": "The local snapshot could not be validated for saving."})
+                self.reply(500, {"error": "The local snapshot could not be exported. Try again."})
         elif self.path == "/api/builds":
             try:
                 self.reply(200, public_snapshot())
             except FileNotFoundError:
                 self.reply(404, {"error": "No builds imported yet. Use Refresh builds to import your account."})
             except Exception:
-                self.reply(500, {"error": "The saved import could not be read. Refresh builds to try again."})
+                self.reply(500, {"error": "The saved import could not be read. Refresh builds or load a saved version."})
         elif self.path == "/api/import":
             with LOCK:
                 self.reply(200, {**STATE, "token": TOKEN})
@@ -234,28 +268,38 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(422, {'error': 'The Android scan request is invalid.'})
             except Exception:
                 return self.reply(500, {'error': 'The Android scan could not be completed. Existing inventory is preserved.'})
+        if self.path == '/api/import':
+            with LOCK:
+                if STATE["running"]:
+                    return self.reply(409, {"error": "An import is already running."})
+                STATE.update(running=True, message="Connecting to HoYoLAB…", outcome=None, finishedAt=None)
+            Thread(target=run_import, daemon=True).start()
+            return self.reply(202, {"started": True})
+        # Read the body before taking LOCK so a slow client cannot stall other requests.
+        try:
+            body = self.body(storage.MAX_BYTES)
+        except Exception:
+            return self.reply(400, {'error': 'The request could not be read. Reload and try again.'})
         with LOCK:
             if STATE["running"]:
                 return self.reply(409, {"error": "An import is already running."})
-            if self.path in ("/api/storage/restore", "/api/optimizer", '/api/discs/edit'):
-                try:
-                    body = self.body(storage.MAX_BYTES)
-                    if self.path == '/api/discs/edit':
-                        return self.reply(200, disc_edits.mutate(body))
-                    if self.path == '/api/optimizer':
-                        storage.save_optimizer(body['settings'], body['expectedHash'])
-                        return self.reply(200, {"saved": True})
-                    storage.restore_snapshot(body['payload'], body.get('expectedHash'))
-                    return self.reply(200, {"restored": True})
-                except storage.SnapshotError as error:
-                    return self.reply(409, {"error": str(error)})
-                except Exception:
-                    if self.path == '/api/discs/edit':
-                        return self.reply(422, {'error': 'The disc could not be saved. Reload and check the entered values.'})
-                    return self.reply(422, {"error": "The saved version could not be loaded. Your previous builds are preserved."})
-            STATE.update(running=True, message="Connecting to HoYoLAB…", outcome=None, finishedAt=None)
-        Thread(target=run_import, daemon=True).start()
-        self.reply(202, {"started": True})
+            try:
+                if self.path == '/api/discs/edit':
+                    return self.reply(200, disc_edits.mutate(body))
+                if self.path == '/api/optimizer':
+                    storage.save_optimizer(body['settings'], body['expectedHash'])
+                    return self.reply(200, {"saved": True})
+                # expectedHash is required; null means no usable local file was found.
+                storage.restore_snapshot(body['payload'], body['expectedHash'])
+                return self.reply(200, {"restored": True})
+            except storage.SnapshotError as error:
+                return self.reply(error_status(error), {"error": str(error)})
+            except FileNotFoundError:
+                return self.reply(404, {'error': 'Import your builds before changing local data.'})
+            except (KeyError, TypeError, ValueError):
+                return self.reply(422, {'error': INVALID_REQUEST[self.path]})
+            except Exception:
+                return self.reply(500, {'error': WRITE_FAILED[self.path]})
 
 
 if __name__ == "__main__":

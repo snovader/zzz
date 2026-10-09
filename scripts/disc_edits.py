@@ -62,7 +62,7 @@ def replacement_disc(original, changes):
             raise storage.SnapshotError('A stat is invalid.')
         type_id = value['type']
         text = value['value']
-        if type(type_id) is not int or type_id not in definitions or not isinstance(text, str) or not re.fullmatch(r'\d{1,7}(?:\.\d{1,3})?', text):
+        if type(type_id) is not int or type_id not in definitions or not isinstance(text, str) or not re.fullmatch(r'[0-9]{1,7}(?:\.[0-9]{1,3})?', text):
             raise storage.SnapshotError('Stat values must be positive numbers with at most three decimal places.')
         number = float(text)
         if number <= 0:
@@ -113,7 +113,7 @@ def validate_edits(value):
     items, keys = [], set()
     for item in value['items']:
         key = item.get('key') if isinstance(item, dict) else None
-        if not isinstance(key, str) or not re.fullmatch(r'(?:physical:[a-f0-9]{32}|[1-9]\d{0,8}:[1-6])', key) or key in keys:
+        if not isinstance(key, str) or not re.fullmatch(r'(?:physical:[a-f0-9]{32}|[1-9][0-9]{0,8}:[1-6])', key) or key in keys:
             raise storage.SnapshotError('Invalid disc correction identity.')
         keys.add(key)
         original = storage._inventory_disc(item['original'], minimum_stats=1)
@@ -133,19 +133,19 @@ def mutate(body):
         raise storage.SnapshotError('Choose edit, delete or restore.')
     current = storage.export_snapshot()
     if body.get('expectedHash') != current['hash']:
-        raise storage.SnapshotError('Inventory or preferences changed. Close this editor, reload the inventory, and try again.')
+        raise storage.ConflictError('Inventory or preferences changed. Close this editor, reload the inventory, and try again.')
     source = json.loads(current['payload'])
     key = body.get('key')
     originals = original_discs(source)
     if not isinstance(key, str) or key not in originals:
-        raise storage.SnapshotError('This disc is no longer available. Reload the inventory.')
+        raise storage.ConflictError('This disc is no longer available. Reload the inventory.')
     edits = active_edits(source)
     existing = edits.get(key)
     effective = existing['replacement'] if existing else originals[key]
     expected = body.get('expectedDisc')
     if (effective is None) != (expected is None) or (effective is not None and
             storage._disc_fingerprint(effective) != storage._disc_fingerprint(expected)):
-        raise storage.SnapshotError('This disc changed since it was displayed. Reload the inventory.')
+        raise storage.ConflictError('This disc changed since it was displayed. Reload the inventory.')
     if body['action'] == 'reset':
         edits.pop(key, None)
     else:
@@ -157,6 +157,6 @@ def mutate(body):
     validated = storage.validate_snapshot(source, current['uid'])
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     latest = storage.ROOT / 'data/latest.json'
-    storage.write_snapshot(storage.ROOT / f'data/imports/before-disc-edit-{stamp}.json', latest.read_text())
+    storage.write_snapshot(storage.ROOT / f'data/imports/before-disc-edit-{stamp}.json', latest.read_bytes())
     storage.write_snapshot(latest, json.dumps(validated, ensure_ascii=False, indent=2) + '\n')
     return {'saved': True}

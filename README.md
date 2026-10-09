@@ -8,7 +8,10 @@ allocation and weighted global allocation using configurable stat preferences.
 
 ## Open the app
 
-Requires Node.js 22.12+ (Node 26 recommended) and [uv](https://docs.astral.sh/uv/).
+Requires Node.js 22.18+ (Node 26 recommended; see `.nvmrc`) and
+[uv](https://docs.astral.sh/uv/). The Node tests import `.ts` modules directly
+through Node's built-in type stripping, which is on by default only from 22.18
+(23.6 on the 23.x line). uv installs the Python version in `.python-version`.
 
 ```sh
 npm ci
@@ -82,20 +85,26 @@ npm run format       # Apply formatting
 npm run format:check # Check formatting without writing
 npm run lint         # Check lint rules; warnings fail the check
 npm run lint:fix     # Apply safe lint fixes
-npm run check        # Check formatting, lint, and import organization
+npm run check        # Check formatting, lint, and import organization (Biome and Ruff)
 npm run check:fix    # Apply formatting, safe lint fixes, and organize imports
+npm run lint:py      # Lint Python with Ruff (pyflakes and syntax rules)
+npm run format:py    # Format Python with Ruff (not yet enforced)
 ```
 
 Run `npm run check`, `npm test`, and `npm run build` before submitting changes.
+GitHub Actions runs `npm ci` and the same three commands on every push and pull
+request, on Node 22.18 and Node 26 (`.github/workflows/ci.yml`).
 Biome respects `.gitignore` and excludes the npm lockfile; imported data,
 credentials, dependencies, and build output are outside its scope. Python files
-are covered by the Python tests, but are not formatted or linted by Biome.
+are linted by Ruff, a uv dev dependency configured in `pyproject.toml`, and
+covered by the Python tests.
 The configuration permits TypeScript non-null assertions and the existing CSS
 specificity/`!important` patterns used for responsive and accessibility overrides.
 
 Vite proxies `/api/*` to the local Python service. `/api/config` exposes only the
 public Google client ID and ZZZ UID; `/api/storage/export` returns a validated
-build archive. Refresh and restoration require the same-origin page's import
+build archive. `ZZZ_UID` in `.env` is required; there is no default UID, and the
+API reports a missing or non-numeric value instead of guessing. Refresh and restoration require the same-origin page's import
 token, and restoration is blocked during an import. The development server
 explicitly denies `.env`, `data/`, `.git/`,
 and `.venv/` file access. No account snapshot or credentials are bundled in `dist`.
@@ -145,6 +154,11 @@ remain available as separate versions for review. Saving your chosen local build
 as current reconciles the history without deleting older versions. Loading checks
 the payload, supported schema and UID, then backs up the current local import before
 replacing it. A changed local snapshot aborts restoration instead of overwriting it.
+If `data/latest.json` is missing, unreadable (for example truncated), for another
+UID or no longer valid after a dependency upgrade, the page sends an explicit
+`expectedHash: null`; the API accepts that only when no usable local file exists,
+backs up the unusable file to `data/imports/before-drive-load-<timestamp>.json`,
+and then loads the saved version.
 Loading builds does not change equipment in ZZZ.
 
 Google access tokens remain in memory and expire; reconnect when requested or after
@@ -296,7 +310,8 @@ stat totals across the current 41-Agent roster.
 Requires [uv](https://docs.astral.sh/uv/).
 
 1. Copy `.env.example` to `.env` if `.env` does not already exist.
-2. Set `HOYOLAB_COOKIES` to your HoYoLAB cookie header and set `ZZZ_UID`.
+2. Set `HOYOLAB_COOKIES` to your HoYoLAB cookie header and set `ZZZ_UID` to your
+   numeric ZZZ UID (required).
 3. Run:
 
 ```sh
@@ -345,10 +360,24 @@ close it, reload and retry. Backups and originals are retained for recovery; a
 delete is not secure erasure. Do not commit these files or scan captures.
 
 Complete imports are saved atomically to `data/latest.json` and a timestamped file
-in `data/imports/`. Partial imports are saved only to the timestamped file and
-return exit code 2; the last complete snapshot is preserved. Authentication or
-access failures stop the import and return exit code 1. Errors log their types,
-not raw responses, cookie values or tracebacks.
+in `data/imports/`. Each write is flushed to disk (`F_FULLFSYNC` on macOS) before
+the rename, and the directory is flushed after it. A complete import must pass
+the same validation as a Drive archive before it replaces `data/latest.json`.
+Exit codes:
+
+- `0`: complete; preferences, disc corrections and scanned inventory carry over.
+- `1`: authentication, access (including while fetching Bangboos) or connection
+  failure. Existing snapshots are preserved.
+- `2`: partial, or the imported data failed validation. Saved only to the
+  timestamped file; the last complete snapshot is preserved.
+- `3`: complete, but the previous `data/latest.json` was unreadable, for another
+  UID or no longer valid. It is backed up to
+  `data/imports/unusable-before-import-<timestamp>.json`, and the new import is
+  saved without its preferences, corrections or scanned inventory. The app shows
+  this as a warning.
+- `4`: `HOYOLAB_COOKIES` or `ZZZ_UID` is missing or invalid in `.env`.
+
+Errors log their types, not raw responses, cookie values or tracebacks.
 
 ## Snapshot format
 

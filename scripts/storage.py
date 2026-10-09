@@ -10,10 +10,10 @@ from dotenv import dotenv_values
 from genshin.models.zzz import ZZZFullAgent, ZZZBaseBangboo, ZZZPartialAgent
 
 try:
-    from scripts.import_builds import write_snapshot
+    from scripts.import_builds import configured_uid, write_snapshot
     from scripts.optimizer_settings import validate_settings
 except ModuleNotFoundError:
-    from import_builds import write_snapshot
+    from import_builds import configured_uid, write_snapshot
     from optimizer_settings import validate_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +22,23 @@ RAW_KEYS = {'id', 'level', 'name_mi18n', 'full_name_mi18n', 'element_type', 'cam
 
 
 class SnapshotError(ValueError):
-    pass
+    """A request or archive that cannot be accepted. Messages are safe to show."""
+
+
+class ConflictError(SnapshotError):
+    """Local data changed after the page read it, or is not in a changeable state."""
+
+
+class LocalDataError(ConflictError):
+    """data/latest.json is unreadable, for another UID or no longer supported."""
+
+
+class ConfigError(SnapshotError):
+    """.env lacks a setting the API needs."""
+
+
+LOCAL_DATA_INVALID = ('Your local builds file could not be read or is no longer supported. '
+                      'Refresh builds or load a saved version; the current file is backed up first.')
 
 
 STAT_TYPES = {11103, 11102, 12103, 12102, 13103, 13102, 12202, 20103,
@@ -41,7 +57,7 @@ def _inventory_stat(value):
     if (not isinstance(result['name'], str) or not result['name'] or
             type(result['type']) is not int or result['type'] not in STAT_TYPES or
             not isinstance(result['value'], str) or
-            not re.fullmatch(r'\d+(?:\.\d+)?%?', result['value'])):
+            not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?%?', result['value'])):
         raise SnapshotError('The scanned inventory contains an invalid stat.')
     if 'rolls' in value:
         if type(value['rolls']) is not int or not 1 <= value['rolls'] <= 6:
@@ -128,7 +144,8 @@ def validate_disc_inventory(value, agents):
         equipped = item.get('equipped')
         if equipped is not None:
             if (not isinstance(equipped, dict) or type(equipped.get('agentId')) is not int or
-                    equipped['agentId'] not in agent_ids or equipped.get('slot') not in range(1, 7) or
+                    equipped['agentId'] not in agent_ids or type(equipped.get('slot')) is not int or
+                    equipped['slot'] not in range(1, 7) or
                     equipped.get('match') not in ('exact-stats', 'reviewed')):
                 raise SnapshotError('The scanned Drive Disc inventory has an invalid equipped match.')
             equipped = {key: equipped[key] for key in ('agentId', 'slot', 'match')}
@@ -142,7 +159,8 @@ def validate_disc_inventory(value, agents):
                     needs_review.get('reason') != 'equipped-observation-changed' or
                     type(needs_review.get('previousAgentId')) is not int or
                     needs_review['previousAgentId'] not in agent_ids or
-                    needs_review.get('previousSlot') not in range(1, 7)):
+                    type(needs_review.get('previousSlot')) is not int or
+                    needs_review['previousSlot'] not in range(1, 7)):
                 raise SnapshotError('The scanned Drive Disc has invalid reconciliation metadata.')
             needs_review = {key: needs_review[key] for key in (
                 'reason', 'previousAgentId', 'previousSlot')}
@@ -194,7 +212,10 @@ def config():
     client = env.get('GOOGLE_CLIENT_ID') or ''
     if client and not re.fullmatch(r'[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com', client):
         client = ''
-    return {'googleClientId': client, 'uid': env.get('ZZZ_UID') or '1506673790'}
+    uid = configured_uid(env)
+    if uid is None:
+        raise ConfigError('Set ZZZ_UID in .env to your numeric ZZZ UID.')
+    return {'googleClientId': client, 'uid': uid}
 
 
 def reject_credentials(value):
@@ -224,6 +245,9 @@ def validate_snapshot(source, uid):
         for entry in source['agents']:
             raw = {k: v for k, v in entry['raw'].items() if k in RAW_KEYS}
             reject_credentials(raw)
+            # Kept for display only, so the parsed build model never checks it.
+            if raw.get('equip_plan_info') is not None and not isinstance(raw['equip_plan_info'], dict):
+                raise SnapshotError('The snapshot has invalid HoYoLAB recommendation data.')
             build = ZZZFullAgent.model_validate(raw)
             if build.model_dump(mode='json') != entry['build']:
                 raise SnapshotError('The original response does not match its parsed build.')
@@ -242,6 +266,11 @@ def validate_snapshot(source, uid):
             raise SnapshotError('The snapshot contains duplicate Bangboos.')
         disc_ids = [d['id'] for entry in entries for d in entry['build']['discs']]
         account = source['account']
+        if (not isinstance(account, dict) or type(account.get('uid')) not in (int, str) or
+                not isinstance(account.get('nickname'), str) or len(account['nickname']) > 100 or
+                type(account.get('level')) is not int or not 0 <= account['level'] <= 1000 or
+                not isinstance(account.get('server'), str) or len(account['server']) > 100):
+            raise SnapshotError('The saved account details are invalid.')
         if str(account['uid']) != str(uid):
             raise SnapshotError('The saved account does not match your ZZZ UID.')
         inventory = validate_disc_inventory(source['discInventory'], entries) if 'discInventory' in source else None
@@ -294,22 +323,37 @@ def validate_snapshot(source, uid):
 
 def export_snapshot():
     uid = config()['uid']
-    source = validate_snapshot(json.loads((ROOT / 'data/latest.json').read_text()), uid)
+    try:
+        source = validate_snapshot(json.loads((ROOT / 'data/latest.json').read_bytes()), uid)
+    except ValueError:  # Includes SnapshotError and undecodable or truncated files.
+        raise LocalDataError(LOCAL_DATA_INVALID) from None
     payload = json.dumps(source, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     return {'payload': payload, 'hash': hashlib.sha256(payload.encode()).hexdigest(), 'uid': uid, 'importedAt': source['completedAt'], 'summary': source['summary']}
 
 
 def restore_snapshot(payload, expected_hash):
+    """Replace local builds with a saved version.
+
+    expected_hash is the hash of the local export the page saw, or None when the
+    page found no usable local file: missing, unreadable or no longer valid.
+    """
     if not isinstance(payload, str) or len(payload.encode()) > MAX_BYTES:
         raise SnapshotError('The saved version is too large or invalid.')
-    source = validate_snapshot(json.loads(payload), config()['uid'])
+    try:
+        source = json.loads(payload)
+    except ValueError:
+        raise SnapshotError('The saved version is too large or invalid.') from None
+    source = validate_snapshot(source, config()['uid'])
     latest = ROOT / 'data/latest.json'
-    current_hash = export_snapshot()['hash'] if latest.exists() else None
+    try:
+        current_hash = export_snapshot()['hash']
+    except (FileNotFoundError, LocalDataError):
+        current_hash = None
     if expected_hash != current_hash:
-        raise SnapshotError('Local builds changed while loading. Check the latest local import and try again.')
+        raise ConflictError('Local builds changed while loading. Check the latest local import and try again.')
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     if latest.exists():
-        write_snapshot(ROOT / f'data/imports/before-drive-load-{stamp}.json', latest.read_text())
+        write_snapshot(ROOT / f'data/imports/before-drive-load-{stamp}.json', latest.read_bytes())
     encoded = json.dumps(source, ensure_ascii=False, indent=2) + '\n'
     write_snapshot(ROOT / f'data/imports/drive-load-{stamp}-{uuid.uuid4().hex[:8]}.json', encoded)
     write_snapshot(latest, encoded)
@@ -318,7 +362,10 @@ def restore_snapshot(payload, expected_hash):
 def save_optimizer(settings, expected_hash):
     current = export_snapshot()
     if current['hash'] != expected_hash:
-        raise SnapshotError('Builds or preferences changed. Reload before saving preferences.')
+        raise ConflictError('Builds or preferences changed. Reload before saving preferences.')
     source = json.loads(current['payload'])
-    source['optimizer'] = validate_settings(settings)
+    try:
+        source['optimizer'] = validate_settings(settings)
+    except ValueError as error:  # validate_settings raises one fixed message.
+        raise SnapshotError(str(error)) from None
     write_snapshot(ROOT / 'data/latest.json', json.dumps(source, ensure_ascii=False, indent=2) + '\n')

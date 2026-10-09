@@ -9,8 +9,11 @@ def count(value, minimum=0, maximum=100):
 
 def public_agent(entry):
     build = deepcopy(entry['build'])
-    raw = entry.get('raw') or {}
-    plan = raw.get('equip_plan_info') or {}
+    # Retained upstream fields are optional metadata; malformed ones are ignored.
+    raw = entry.get('raw')
+    raw = raw if isinstance(raw, dict) else {}
+    plan = raw.get('equip_plan_info')
+    plan = plan if isinstance(plan, dict) else {}
     grade = plan.get('equip_rating')
     grades = {f'ER_{label}': label for label in ('SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'F')}
     grades['ER_S_Plus'] = 'S+'
@@ -31,12 +34,15 @@ def public_agent(entry):
             if stat_id is not None and isinstance(name, str) and stat_id not in seen:
                 stats.append(dict(type=stat_id, name=name, systemId=system_id))
                 seen.add(stat_id)
+    equip = raw.get('equip')
     raw_discs = {(d.get('equipment_type'), d.get('id')): d
-                 for d in (raw.get('equip') or []) if isinstance(d, dict)}
+                 for d in (equip if isinstance(equip, list) else []) if isinstance(d, dict)}
     for disc in build.get('discs', []):
         source = raw_discs.get((disc['position'], disc['id']), {})
         for field in ('main_properties', 'properties'):
-            properties = {p.get('property_id'): p for p in source.get(field, []) if isinstance(p, dict)}
+            items = source.get(field)
+            properties = {p.get('property_id'): p for p in (items if isinstance(items, list) else [])
+                          if isinstance(p, dict)}
             for stat in disc[field]:
                 prop = properties.get(stat['type'], {})
                 # Never attach metadata to a different observation or value.

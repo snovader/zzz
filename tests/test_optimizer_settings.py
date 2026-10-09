@@ -28,6 +28,14 @@ class SettingsValidationTests(unittest.TestCase):
         value=settings(); value['profiles']['1011']['rules']['2']['afterCap']=2
         with self.assertRaises(ValueError): validate_settings(value)
 
+    def test_identifiers_accept_only_ascii_digits(self):
+        # str.isdigit() also accepts these; int() and the UI do not agree on them.
+        for bad in ['١٠١١', '²', '1011\n', '']:
+            value=settings(); value['profiles'][bad]=value['profiles'].pop('1011')
+            with self.assertRaises(ValueError): validate_settings(value)
+            value=settings(); value['profiles']['1011']['fourSet']=bad or '３'
+            with self.assertRaises(ValueError): validate_settings(value)
+
 
 class SettingsPersistenceTests(unittest.TestCase):
     setUp = test_storage.StorageTests.setUp

@@ -3,6 +3,9 @@
     "private": true,
     "version": "0.1.0",
     "type": "module",
+    "engines": {
+        "node": ">=22.18"
+    },
     "scripts": {
         "dev": "node scripts/dev.mjs",
         "build": "npm run typecheck && vite build",
@@ -13,8 +16,10 @@
         "format:check": "biome format .",
         "lint": "biome lint --error-on-warnings .",
         "lint:fix": "biome lint --write .",
-        "check": "biome check --error-on-warnings .",
-        "check:fix": "biome check --write ."
+        "check": "biome check --error-on-warnings . && npm run lint:py",
+        "check:fix": "biome check --write .",
+        "lint:py": "uv run --locked ruff check",
+        "format:py": "uv run --locked ruff format"
     },
     "dependencies": {
         "preact": "^11.0.0"
