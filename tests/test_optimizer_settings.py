@@ -1,5 +1,8 @@
 import json
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 import test_storage
 from scripts import storage
@@ -35,6 +38,25 @@ class SettingsValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError): validate_settings(value)
             value=settings(); value['profiles']['1011']['fourSet']=bad or '３'
             with self.assertRaises(ValueError): validate_settings(value)
+
+    def test_rejects_invalid_values_when_python_strips_asserts(self):
+        # Archives restored by a server started with python -O must still be validated.
+        bad=[]
+        value=settings(); value['version']=2; bad.append(value)
+        value=settings(); value['profiles']['1011']['rules']['2']['weight']=float('nan'); bad.append(value)
+        value=settings(); value['profiles']['1011']['rules']['2']['afterCap']=2; bad.append(value)
+        value=settings(); value['lockedDiscs']=['1011:7']; bad.append(value)
+        value=settings(); value['profiles']['x']=value['profiles'].pop('1011'); bad.append(value)
+        script=('import json,sys\n'
+            'from scripts.optimizer_settings import validate_settings\n'
+            'for value in json.load(sys.stdin):\n'
+            '    try: validate_settings(value); print("accepted")\n'
+            '    except ValueError as error: print(error)\n'
+            'print(sys.flags.optimize)\n')
+        result=subprocess.run([sys.executable,'-O','-c',script],input=json.dumps(bad),capture_output=True,
+            text=True,cwd=Path(__file__).resolve().parent.parent,check=True)
+        self.assertEqual(result.stdout.splitlines(),
+            ['Invalid optimizer preferences. Reload and try again.']*len(bad)+['1'])
 
 
 class SettingsPersistenceTests(unittest.TestCase):
