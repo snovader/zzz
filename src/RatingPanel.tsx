@@ -32,17 +32,20 @@ export function DiscRating({
     return (
         <details class='disc-rating'>
             <summary title='Weighted substat rolls for this agent, relative to the best legal S-rank disc with this main stat. Click for the breakdown.'>
-                <span class={`rating-badge grade-${rating.grade ?? 'none'}`}>
-                    {rating.grade ?? (rating.score === null ? '—' : '…')}
+                {/* A number, not a letter: S/A/B already mean disc rarity. */}
+                <span
+                    class={`rating-badge grade-${rating.grade ?? (rating.score === null ? 'none' : 'developing')}`}
+                >
+                    {rating.score === null ? '—' : Math.round(rating.score)}
                 </span>
                 <span>
                     Roll quality <small>for {agent.name}</small>
                 </span>
-                <strong>
-                    {rating.score === null
-                        ? 'Unrated'
-                        : `${fmt(rating.score)} / 100`}
-                </strong>
+                {!rating.grade && (
+                    <strong>
+                        {rating.score === null ? 'Unrated' : 'Developing'}
+                    </strong>
+                )}
             </summary>
             <div class='rating-explanation'>
                 {rating.reason ? (
@@ -69,8 +72,8 @@ export function DiscRating({
                         {!!rating.remaining && (
                             <p>
                                 Developing disc · {rating.remaining} enhancement
-                                milestones remain. Score reflects current rolls;
-                                a letter grade appears at +15.
+                                milestones remain. The score reflects current
+                                rolls and is final at +15.
                             </p>
                         )}
                     </>
@@ -193,10 +196,10 @@ export function BuildRatings({
                     three-substat start has one fewer total roll at +15.
                 </p>
                 <p>
-                    App grades at +15: S ≥ 85, A ≥ 70, B ≥ 50, C ≥ 30, D below
-                    30. These fixed bands measure roll quality, not a player
-                    percentile or damage percentage. Lower-rank discs and
-                    missing data remain unrated.
+                    Score bands at +15: 85+, 70+, 50+, 30+ and below 30. These
+                    fixed bands measure roll quality, not a player percentile or
+                    damage percentage. Lower-rank discs and missing data remain
+                    unrated.
                 </p>
                 <p>
                     Edit disc-rating weights in Optimize → Advanced. They are
@@ -283,7 +286,7 @@ export function RatingControls({
                             Slot {d.position}:{' '}
                             {r.score === null
                                 ? 'Unrated'
-                                : `${r.grade ?? 'Developing'} · ${fmt(r.score)}`}
+                                : `${Math.round(r.score)}${r.grade ? '' : ' · developing'}`}
                         </span>
                     );
                 })}

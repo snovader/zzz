@@ -111,7 +111,8 @@ export function searchAgent(
         combinations,
     };
     if (!Object.values(profile.rules).some((r) => r.weight > 0)) {
-        result.reason = 'Set at least one positive stat weight in Compare.';
+        result.reason =
+            'Set at least one positive stat weight in Optimize › Advanced.';
         return result;
     }
     if (slots.some((s) => !s.length)) {
@@ -336,7 +337,7 @@ export function allocate(
         const profile = settings.profiles[agent.id] ?? defaultProfile(agent);
         if (!Object.values(profile.rules).some((r) => r.weight > 0))
             output.errors.push(
-                `${agent.name}: set at least one positive stat weight in Compare.`,
+                `${agent.name}: set at least one positive stat weight in Optimize › Advanced.`,
             );
     }
     if (output.errors.length) return output;

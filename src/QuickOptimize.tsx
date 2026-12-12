@@ -381,22 +381,25 @@ export function QuickOptimize({
                 </section>
             )}
             {selected.length ? (
-                <UpgradePanel
-                    snapshot={snapshot}
-                    settings={resolved}
-                    selected={selected}
-                    importing={importing}
-                />
-            ) : null}
-            {selected.length ? (
-                <SearchPanel
-                    snapshot={snapshot}
-                    settings={resolved}
-                    importing={importing}
-                    agent={snapshot.agents.find((a) => a.id === selected[0])!}
-                    simpleOrder={selected}
-                    onPreview={(keys) => onAdvanced(selected[0], keys)}
-                />
+                <>
+                    <SearchPanel
+                        snapshot={snapshot}
+                        settings={resolved}
+                        importing={importing}
+                        agent={
+                            snapshot.agents.find((a) => a.id === selected[0])!
+                        }
+                        simpleOrder={selected}
+                        onPreview={(keys) => onAdvanced(selected[0], keys)}
+                    />
+                    {/* Not a step of the flow: upgrades are planned separately. */}
+                    <UpgradePanel
+                        snapshot={snapshot}
+                        settings={resolved}
+                        selected={selected}
+                        importing={importing}
+                    />
+                </>
             ) : (
                 <p class='empty-state'>Select an agent to start.</p>
             )}

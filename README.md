@@ -1,4 +1,6 @@
-# ZZZ Drive Disc Optimizer
+# Sixth Slot
+
+Drive Disc optimizer for Zenless Zone Zero ([sixthslot.com](https://sixthslot.com)).
 
 A local Vite + Preact app for inspecting ZZZ builds and an accepted Drive Disc
 inventory, backed by a Python HoYoLAB importer and local Android OCR, with manual
@@ -681,7 +683,9 @@ have one fewer total roll at +15. These scores retain their value above effect
 caps so a disc's reusable quality is distinct from its current allocation value.
 
 At +15, fixed app grade bands are S ≥85, A ≥70, B ≥50, C ≥30, D below 30,
-applied to the score as displayed (two decimals).
+applied to the whole-number score shown in the badge. The UI shows the number
+and colors it by band; it never shows these letters, which already mean disc
+rarity in the game.
 They are not calibrated player percentiles or HoYoLAB grades. Unfinished discs
 show their current score and remaining enhancement milestones without a final
 letter grade. Non-S-rank discs, absent positive weights, and incomplete or

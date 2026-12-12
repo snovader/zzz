@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { inventoryDiscs, inventoryVersion, statName } from './data.ts';
+import { DiscSummary, SlotChange } from './DiscSummary.tsx';
+import { inventoryDiscs, inventoryVersion } from './data.ts';
 import type { OptimizerSettings } from './optimizer.ts';
 import {
     appliedEffectCaps,
@@ -18,6 +19,14 @@ const fmt = (n: number | null) =>
     n === null
         ? 'Unavailable'
         : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+// Summary cards round like the game does: whole flat stats, one decimal for %
+// and two for Energy Regen, whose totals are small decimals.
+const fmtStat = (n: number | null, digits: number) =>
+    n === null
+        ? 'Unavailable'
+        : n.toLocaleString(undefined, { maximumFractionDigits: digits });
+const statDigits = (row: { id: number; percent: boolean }) =>
+    row.percent ? 1 : row.id === 11 ? 2 : 0;
 export function SearchPanel({
     snapshot,
     settings,
@@ -663,7 +672,7 @@ export function SearchPanel({
                                                     ? changes
                                                           .map(
                                                               (row) =>
-                                                                  `${row.name}: ${fmt(row.current)} → ${fmt(row.projected)}${row.percent ? '%' : ''}`,
+                                                                  `${row.name}: ${fmtStat(row.current, statDigits(row))} → ${fmtStat(row.projected, statDigits(row))}${row.percent ? '%' : ''}`,
                                                           )
                                                           .join(' · ')
                                                     : r.builds[0].changes
@@ -931,28 +940,15 @@ export function SearchPanel({
                                                     return (
                                                         <p>
                                                             <b>
-                                                                Slot {slot + 1}{' '}
-                                                                ·{' '}
-                                                                {
-                                                                    e.disc
-                                                                        .set_effect
-                                                                        .name
-                                                                }{' '}
-                                                                +{e.disc.level}
+                                                                Slot {slot + 1}
                                                             </b>
+                                                            <DiscSummary
+                                                                disc={e.disc}
+                                                            />
                                                             <span>
-                                                                {e.disc.main_properties
-                                                                    .map(
-                                                                        (s) =>
-                                                                            `${statName(s)} ${s.value}`,
-                                                                    )
-                                                                    .join(
-                                                                        ', ',
-                                                                    )}{' '}
-                                                                · from{' '}
                                                                 {e.wearer
-                                                                    ?.name ??
-                                                                    'unequipped inventory'}
+                                                                    ? `from ${e.wearer.name}`
+                                                                    : 'unequipped'}
                                                             </span>
                                                         </p>
                                                     );
@@ -1053,43 +1049,33 @@ export function SearchPanel({
                     </details>
                     {result.complete && (
                         <>
-                            <h4>All equipment changes</h4>
-                            <p class='muted'>
-                                The assignment uses each observed disc at most
-                                once. Replaced discs that are not assigned
-                                elsewhere are left unused in this proposal.
-                            </p>
+                            <h4>Equipment changes</h4>
                             {affected.length ? (
                                 affected.map((a) => {
                                     const before = equippedKeys(a, snapshot),
                                         after = result.assignments[a.id];
                                     return (
-                                        <div class='allocation-impact'>
+                                        <div class='swap-agent' key={a.id}>
                                             <b>
                                                 {a.name}
                                                 {activeOrder.includes(a.id)
                                                     ? ''
-                                                    : ' · donor'}
+                                                    : ' · gives up discs'}
                                             </b>
                                             {after.map((key, slot) =>
                                                 before[slot] !== key ? (
-                                                    <p>
-                                                        Slot {slot + 1}:{' '}
-                                                        {before[slot]
-                                                            ? pool.find(
-                                                                  (e) =>
-                                                                      e.key ===
-                                                                      before[
-                                                                          slot
-                                                                      ],
-                                                              )?.disc.set_effect
-                                                                  .name
-                                                            : 'empty'}{' '}
-                                                        →{' '}
-                                                        {key
-                                                            ? `${pool.find((e) => e.key === key)?.disc.set_effect.name} (from ${pool.find((e) => e.key === key)?.wearer?.name ?? 'unequipped inventory'})`
-                                                            : 'empty'}
-                                                    </p>
+                                                    <SlotChange
+                                                        slot={slot + 1}
+                                                        from={pool.find(
+                                                            (e) =>
+                                                                e.key ===
+                                                                before[slot],
+                                                        )}
+                                                        to={pool.find(
+                                                            (e) =>
+                                                                e.key === key,
+                                                        )}
+                                                    />
                                                 ) : null,
                                             )}
                                         </div>

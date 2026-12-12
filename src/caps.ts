@@ -162,7 +162,7 @@ export function effectCaps(
                 'Anomaly buildup and damage buffs',
                 'ukinami-yuzuha',
                 m,
-                'Additional Ability active. Enter the assumed flat in-combat AM bonus in Compare; W-engine and team bonuses are not inferred.',
+                'Additional Ability active. Enter the assumed flat in-combat AM bonus in Optimize › Advanced; W-engine and team bonuses are not inferred.',
                 'combat',
                 'Extra AM can still improve Yuzuha’s own anomaly buildup.',
             );
@@ -181,7 +181,7 @@ export function effectCaps(
                 m,
                 teamSize
                     ? `${teamSize} Anomaly Agent(s) in Remielle’s actual team; Additional Ability active.`
-                    : `Requires the actual Anomaly team size, including Remielle. Three-Anomaly threshold from this import: ${m ? ((+m[4] * 100) / +m[3]).toLocaleString() : 'unavailable'}. Set the team size in Compare; an allocation group is not a team.`,
+                    : `Requires the actual Anomaly team size, including Remielle. Three-Anomaly threshold from this import: ${m ? ((+m[4] * 100) / +m[3]).toLocaleString() : 'unavailable'}. Set the team size in Optimize; an allocation group is not a team.`,
             );
             break;
         case 1451:
@@ -246,7 +246,7 @@ export function effectCaps(
                 'Passion-state ATK conversion',
                 'jane-doe',
                 m,
-                'Passion active. In-combat AP bonuses must be entered explicitly in Compare.',
+                'Passion active. In-combat AP bonuses must be entered explicitly in Optimize › Advanced.',
                 'combat',
                 'AP above this threshold still increases anomaly damage. Above-cap score weight defaults to 100%; this is not a cap on AP damage.',
                 1,

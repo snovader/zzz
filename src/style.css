@@ -113,30 +113,38 @@
 .disc-rating[open] > summary::after {
     content: '−';
 }
+/* One hue, brighter for better rolls. Purple and blue stay reserved for the
+   game's A- and B-rank rarity colors. */
 .rating-badge {
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    min-width: 29px;
+    min-width: 36px;
     height: 31px;
+    padding: 0 4px;
     border: 1px solid var(--line);
     border-radius: 5px;
     color: #c0c5bb;
     background: #2c3028;
-    font: 700 1.3rem var(--condensed);
+    font: 700 1.15rem var(--condensed);
 }
 .rating-badge.grade-S {
+    color: #151714;
+    border-color: var(--lime);
+    background: var(--lime);
+}
+.rating-badge.grade-A {
     color: var(--lime);
     border-color: #708b31;
     background: #313d1e;
 }
-.rating-badge.grade-A {
-    color: #c8b7ff;
-    border-color: #665181;
-}
 .rating-badge.grade-B {
-    color: #9bcdec;
-    border-color: #416581;
+    color: #dce6ca;
+    border-color: #536237;
+    background: #252b1e;
+}
+.rating-badge.grade-developing {
+    border-style: dashed;
 }
 .rating-explanation dl {
     font-size: 0.82rem;
@@ -418,6 +426,83 @@
     color: var(--muted);
     font-size: 0.86rem;
     margin-top: 5px;
+}
+.disc-summary {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.disc-summary .disc-summary-title,
+.disc-summary .disc-summary-main {
+    color: #edf0e8;
+    margin: 0;
+}
+.disc-summary .disc-summary-title {
+    font-weight: 600;
+}
+.disc-summary .disc-summary-title i {
+    font-style: normal;
+    color: var(--lime);
+}
+.disc-summary .disc-summary-subs {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin: 0;
+}
+.swap-agent {
+    padding: 14px 0 4px;
+    border-bottom: 1px solid var(--line);
+}
+.swap-agent > b {
+    display: block;
+    margin-bottom: 4px;
+}
+.slot-change {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    padding: 10px 0;
+}
+.slot-change-slot {
+    font: 600 1.05rem var(--condensed);
+    color: var(--muted);
+    padding-top: 10px;
+}
+.slot-change-side {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 12px;
+    background: #191d17;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 0.88rem;
+}
+.slot-change-side.removed {
+    opacity: 0.7;
+}
+.slot-change-side.added {
+    border-color: #536237;
+}
+.slot-change-label {
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.slot-change-side.added .slot-change-label {
+    color: var(--lime);
+}
+@media (max-width: 620px) {
+    .slot-change {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+    .slot-change-slot {
+        padding-top: 0;
+    }
 }
 @media (max-width: 850px) {
     .proposal-slots {
@@ -1219,8 +1304,13 @@ svg {
 }
 .brand b {
     font-family: var(--condensed);
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     letter-spacing: 0.13em;
+    line-height: 1.05;
+    text-align: center;
+}
+.brand b span {
+    display: block;
 }
 .rail nav {
     width: 100%;
@@ -2158,24 +2248,33 @@ footer b {
     }
     .brand b {
         font-size: 1rem;
+        white-space: nowrap;
     }
+    .brand b span {
+        display: inline;
+    }
+    /* Phones: the brand stays on top, navigation moves to a bottom tab bar. */
     .rail nav {
-        display: flex;
-        padding: 0;
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
         gap: 6px;
-        justify-content: flex-end;
+        padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+        background: #10120f;
+        border-top: 1px solid var(--line);
     }
     .rail nav button {
-        flex-direction: row;
-        padding: 10px;
-        gap: 7px;
-        font-size: 0.875rem;
+        padding: 7px 4px;
+        gap: 4px;
+        font-size: 0.75rem;
     }
     .rail nav button.active {
-        box-shadow: none;
+        box-shadow: inset 0 2px var(--lime);
     }
     .rail nav svg {
-        width: 17px;
+        width: 19px;
     }
     .rail-bottom {
         display: none;
@@ -2186,6 +2285,7 @@ footer b {
     .workspace {
         margin: 0;
         width: 100%;
+        padding-bottom: calc(70px + env(safe-area-inset-bottom));
     }
     .topbar {
         height: 57px;
@@ -2370,6 +2470,18 @@ footer b {
     align-items: end;
     padding: 25px 0 8px;
 }
+.inventory-more {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 4px;
+}
+.inventory-more button {
+    color: var(--lime);
+    border: 1px solid #56653f;
+    border-radius: 5px;
+    padding: 9px 16px;
+}
 .inventory-recommendation-filter {
     display: block;
     padding-top: 24px;
@@ -2425,6 +2537,16 @@ footer b {
 }
 .empty-state > svg {
     margin: 0 auto 16px;
+}
+.empty-state.onboarding {
+    padding: 80px 25px;
+}
+.empty-state.onboarding > svg {
+    color: var(--lime);
+}
+.empty-state.onboarding h3 {
+    color: #edf0e8;
+    font: 600 1.6rem var(--condensed);
 }
 .empty-state p {
     margin-top: 8px;

@@ -10,7 +10,9 @@ test('first run shows onboarding instead of panels that need a snapshot', () => 
     // No import yet: /api/builds returns 404 and sets a load error.
     assert.equal(workspace('discs', null, 'Not found'), 'onboarding');
     assert.equal(workspace('optimizer', null, 'Not found'), 'onboarding');
-    assert.equal(workspace('agents', null, 'Not found'), 'agents');
+    assert.equal(workspace('agents', null, 'Not found'), 'onboarding');
+    // No builds yet is not an error, but still needs onboarding.
+    assert.equal(workspace('agents', null, true), 'onboarding');
     for (const view of ['agents', 'discs', 'optimizer']) {
         assert.equal(workspace(view, null, ''), 'loading');
         assert.equal(workspace(view, snapshot, ''), view);
