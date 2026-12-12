@@ -13,6 +13,7 @@
     "oxc.path.oxlint": "node_modules/.bin/oxlint",
     "oxc.path.tsgolint": "node_modules/.bin/tsrs-lint",
     "search.exclude": {
+        "**/.yarn": true,
         "**/dist": true,
         "src/game-data.json": true
     },

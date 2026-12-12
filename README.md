@@ -11,13 +11,15 @@ allocation using configurable stat preferences.
 
 ## Open the app
 
-Requires Node.js 26 (see `.nvmrc`) and [uv](https://docs.astral.sh/uv/). The
-Node tests import `.ts` modules directly through Node's built-in type stripping.
-uv installs the Python version in `.python-version`.
+Requires Node.js 26 (see `.nvmrc`), [Yarn](https://yarnpkg.com/) and
+[uv](https://docs.astral.sh/uv/). Any Yarn runs the version that the repository
+keeps in `.yarn/releases`. The Node tests import `.ts` modules directly through
+Node's built-in type stripping. uv installs the Python version in
+`.python-version`.
 
 ```sh
-npm ci
-npm run dev
+yarn install --immutable
+yarn dev
 ```
 
 Open `http://127.0.0.1:5173`. This starts Vite and the local build API on
@@ -67,11 +69,11 @@ records or needing a phone/reimport. Failed or unknown artwork displays a
 generic disc symbol, with no repeated retries. These image requests omit the
 referrer; no account snapshot or credentials are sent to Enka.Network.
 
-`npm run typecheck` checks TypeScript without producing build output.
-`npm run build` runs that check and produces the frontend. `npm run preview`
-serves that build alongside the same local API. `npm test` checks filtering,
-equipment identity, Drive conflict handling, snapshot restoration, and local API
-access boundaries without contacting HoYoLAB or Google.
+`yarn typecheck` checks TypeScript without producing build output. `yarn build`
+runs that check and produces the frontend. `yarn preview` serves that build
+alongside the same local API. `yarn test` checks filtering, equipment identity,
+Drive conflict handling, snapshot restoration, and local API access boundaries
+without contacting HoYoLAB or Google.
 
 Disc identity rules (which discs count as the same, which corrections still
 apply, and which discs are allocatable) exist in both `src/data.ts` and
@@ -81,11 +83,11 @@ you change either side, add a fixture there that covers the change.
 
 ### Browser mode
 
-`npm run dev:web` serves the app without the Python API at
-`http://127.0.0.1:5174`, the way the hosted site runs. `npm run build:web`
-builds it. Any address other than localhost, 127.0.0.1 or [::1] also runs in
-browser mode, so a deployed `npm run build` behaves the same. Static hosting
-needs a fallback to `index.html` for `/agents/…`, `/discs` and `/optimize`.
+`yarn dev:web` serves the app without the Python API at `http://127.0.0.1:5174`,
+the way the hosted site runs. `yarn build:web` builds it. Any address other than
+localhost, 127.0.0.1 or [::1] also runs in browser mode, so a deployed
+`yarn build` behaves the same. Static hosting needs a fallback to `index.html`
+for `/agents/…`, `/discs` and `/optimize`.
 
 In browser mode, builds are saved in the browser (IndexedDB), never on a server:
 
@@ -120,18 +122,18 @@ single quotes and 120-column lines; linting covers pyflakes plus syntax and
 statement errors. Both are configured in `pyproject.toml`.
 
 ```sh
-npm run format:write    # Apply formatting
-npm run format:check    # Check formatting without writing
-npm run lint:check      # Check lint rules
-npm run lint:write      # Apply lint fixes
-npm run typecheck       # Check types
-npm run check           # All of the checks above, and Ruff's
-npm run lint:py         # Lint Python with Ruff
-npm run format:py       # Format Python with Ruff
-npm run format:py:check # Check Python formatting without writing
+yarn format:write    # Apply formatting
+yarn format:check    # Check formatting without writing
+yarn lint:check      # Check lint rules
+yarn lint:write      # Apply lint fixes
+yarn typecheck       # Check types
+yarn check           # All of the checks above, and Ruff's
+yarn lint:py         # Lint Python with Ruff
+yarn format:py       # Format Python with Ruff
+yarn format:py:check # Check Python formatting without writing
 ```
 
-Run `npm run check`, `npm test`, and `npm run build` before submitting changes.
+Run `yarn check`, `yarn test`, and `yarn build` before submitting changes.
 GitHub Actions runs the same on every pull request and on `main`
 (`.github/workflows/ci.yml`), on Node 26, which the shared configuration needs
 to load. [AGENTS.md](AGENTS.md) holds the conventions for changing the code.
@@ -380,8 +382,8 @@ calculator does not model, so its totals stay blank.
 
 `src/game-data.json` is generated from Enka.Network's
 [store files](https://github.com/EnkaNetwork/API-docs/tree/master/store/zzz) by
-`npm run game-data`, which validates every value it keeps. Downloads are pinned
-to the commit in `REVISION`, so a rerun reproduces the committed file. After a
+`yarn game-data`, which validates every value it keeps. Downloads are pinned to
+the commit in `REVISION`, so a rerun reproduces the committed file. After a
 patch adds agents or sets, set `REVISION` to the newer commit and rerun. The
 API-docs repository has no license file, so confirm redistribution terms before
 a public release.

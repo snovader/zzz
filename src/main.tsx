@@ -1219,7 +1219,7 @@ function App(): JSX.Element {
             .then(setState)
             .catch(() =>
                 setLoadError(
-                    'The local importer is unavailable. Start the app with npm run dev.'
+                    'The local importer is unavailable. Start the app with yarn dev.'
                 )
             );
     }, []);
