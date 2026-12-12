@@ -1435,6 +1435,9 @@ svg {
 .sync > div {
     text-align: right;
 }
+.sync button {
+    white-space: nowrap;
+}
 .sync-label {
     display: block;
     font-size: 0.75rem;
@@ -2001,6 +2004,10 @@ svg {
     text-decoration: underline;
     margin-left: 12px;
 }
+.notice button[aria-label='Dismiss'] {
+    float: right;
+    text-decoration: none;
+}
 .loading,
 .empty-state {
     padding: 45px 25px;
@@ -2547,6 +2554,20 @@ footer b {
 .empty-state.onboarding h3 {
     color: #edf0e8;
     font: 600 1.6rem var(--condensed);
+}
+.empty-state.onboarding .primary {
+    color: #1c2409;
+    border: 0;
+    margin-top: 20px;
+    padding: 12px 20px;
+}
+.empty-state.onboarding .muted {
+    margin-top: 18px;
+}
+footer .text-button {
+    margin-left: 10px;
+    font-size: inherit;
+    letter-spacing: 0;
 }
 .empty-state p {
     margin-top: 8px;

@@ -78,6 +78,28 @@ and which discs are allocatable) exist in both `src/data.ts` and `scripts/`.
 snapshots and `expected.json` in `tests/fixtures/contract/`. When you change either
 side, add a fixture there that covers the change.
 
+### Browser mode
+
+`npm run dev:web` serves the app without the Python API at
+`http://127.0.0.1:5174`, the way the hosted site runs. `npm run build:web` builds
+it. Any address other than localhost, 127.0.0.1 or [::1] also runs in browser
+mode, so a deployed `npm run build` behaves the same. Static hosting needs a
+fallback to `index.html` for `/agents/…`, `/discs` and `/optimize`.
+
+In browser mode, builds are saved in the browser (IndexedDB), never on a server:
+
+- **Import** a Sixth Slot backup file. In the local app, **Back up** downloads
+  one from the current builds; the local API's `/api/builds` output also imports.
+- Importing keeps the replaced builds, and **Undo** restores them. Saves check a
+  revision, so a stale tab cannot overwrite newer preferences.
+- Preferences save in the browser. Disc editing, HoYoLAB refresh, Android import
+  and Google Drive still need the local app.
+- Backup files are validated before anything is stored: the shapes the app relies
+  on, the preference rules of `scripts/optimizer_settings.py` (ported to
+  `src/settings.ts`), and images only from HoYoverse, HoYoLAB or Enka.Network
+  over HTTPS.
+- **Remove my builds from this browser**, in the footer, deletes them.
+
 ### Formatting and lint
 
 Biome formats and lints the JavaScript/TypeScript, JSX, CSS, and JSON project
