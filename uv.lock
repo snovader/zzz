@@ -309,16 +309,16 @@ wheels = [
 
 [[package]]
 name = "genshin"
-version = "1.7.31"
+version = "1.7.32"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "pydantic" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/07/db4c10458173e121b99a19848bf847d4634362f8bb12fd02d6e1e1e49b6c/genshin-1.7.31.tar.gz", hash = "sha256:26fd56747332ed27a3f047d76a00cb925c4f3deb39d45af142c45627e12b7d14", size = 140798, upload-time = "2026-10-01T05:34:01.947Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2a/b2/b5bb735c0cfc08c30765edf682e0bd55e6ef46db16434966835eea653d3c/genshin-1.7.32.tar.gz", hash = "sha256:85726d7899debb420c9b8ed167484919a4aa8e1e92dcb0ae3ac87ad8585a1035", size = 151679, upload-time = "2026-11-01T05:45:33.175Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/4f/0bb892163f5bc5635cfb0fbc1522dc805020f180fdaf6707e884d2ad7be1/genshin-1.7.31-py3-none-any.whl", hash = "sha256:0ad8384629f082b8079119224c2877ae4ee2688af0cb067f8f27b24c81ce9213", size = 198562, upload-time = "2026-10-01T05:34:00.606Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/3e/40b109f4e268a16d738458fd218490774a96b140858e5b6b85779057ab49/genshin-1.7.32-py3-none-any.whl", hash = "sha256:46ecd15e5e53f46d644ff1c047b106161a586f630f6ea4309c40b747024a0668", size = 203881, upload-time = "2026-11-01T05:45:31.847Z" },
 ]
 
 [[package]]
