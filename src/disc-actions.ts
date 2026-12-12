@@ -1,4 +1,4 @@
-import { h } from 'preact';
+import { h, type JSX } from 'preact';
 
 // Edit and Delete rewrite the active snapshot, as Restore does, so all three
 // are disabled while an import replaces it. Written with h() rather than JSX
@@ -7,13 +7,13 @@ export function DiscActions({
     edited,
     disabled,
     onEdit,
-    onDelete,
+    onDelete
 }: {
     edited?: boolean;
     disabled: boolean;
     onEdit: () => void;
     onDelete: () => void;
-}) {
+}): JSX.Element {
     return h(
         'div',
         { class: 'disc-card-actions' },
@@ -25,9 +25,9 @@ export function DiscActions({
                 type: 'button',
                 class: 'danger-button',
                 disabled,
-                onClick: onDelete,
+                onClick: onDelete
             },
-            'Delete',
-        ),
+            'Delete'
+        )
     );
 }

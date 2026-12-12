@@ -33,18 +33,18 @@ const icons: Record<number, string> = {
     33900: 'SuitWutheringSalon',
     34000: 'SuitTheSkyAblaze',
     34100: 'SuitFeatheredFate',
-    34200: 'SuitThornedRose',
+    34200: 'SuitThornedRose'
 };
 
 // Display-only: never persist an inferred icon in a source observation/archive.
 // Failed sources are remembered per image so a broken CDN cannot retry-loop.
 export function discImageSource(
     disc: Disc,
-    failed: ReadonlySet<string> = new Set(),
+    failed = new Set<string>()
 ): string | undefined {
     const icon = icons[disc.set_effect.id];
     return [
         disc.icon?.trim(),
-        icon ? `https://enka.network/ui/zzz/${icon}.png` : undefined,
-    ].find((url) => !!url && !failed.has(url));
+        icon ? `https://enka.network/ui/zzz/${icon}.png` : undefined
+    ].find(url => !!url && !failed.has(url));
 }

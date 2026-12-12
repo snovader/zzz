@@ -1,3 +1,4 @@
+import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DiscEntry } from './data.ts';
 import type { LocalExport } from './drive.ts';
@@ -5,28 +6,28 @@ import { api } from './local-api.ts';
 import type { ImportState, Stat } from './types.ts';
 
 interface Catalog {
-    stats: { type: number; name: string; percent: boolean }[];
+    stats: Array<{ type: number; name: string; percent: boolean }>;
     substatUnits: Record<string, Record<number, number>>;
     mainProgression: Record<string, Record<number, [number, number]>>;
     slotMains: Record<number, number[]>;
 }
 export type DiscEditorMode = 'edit' | 'delete' | 'restore';
-const inputStat = (stat: Stat) => ({
+const inputStat = (stat: Stat): { type: number; value: string } => ({
     type: stat.type,
-    value: stat.value.replace('%', ''),
+    value: stat.value.replace('%', '')
 });
 
 export function DiscEditor({
     entry,
     mode,
     onClose,
-    onSaved,
+    onSaved
 }: {
     entry: DiscEntry;
     mode: DiscEditorMode;
     onClose: () => void;
     onSaved: () => Promise<void>;
-}) {
+}): JSX.Element {
     const dialog = useRef<HTMLDialogElement>(null);
     const busyRef = useRef(false);
     const [busy, setBusy] = useState(false);
@@ -45,27 +46,33 @@ export function DiscEditor({
         const previous = document.activeElement;
         element?.showModal();
         let active = true;
-        Promise.all([
-            api<Catalog>('/api/discs/editor'),
-            api<LocalExport>('/api/storage/export'),
-            api<ImportState>('/api/import'),
-        ])
-            .then(([catalog, local, state]) => {
-                if (active)
+        const loadContext = async (): Promise<void> => {
+            try {
+                const [catalog, local, state] = await Promise.all([
+                    api<Catalog>('/api/discs/editor'),
+                    api<LocalExport>('/api/storage/export'),
+                    api<ImportState>('/api/import')
+                ]);
+                if (active) {
                     setContext({
                         catalog,
                         hash: local.hash,
-                        token: state.token,
+                        token: state.token
                     });
-            })
-            .catch((e: Error) => {
-                if (active) setError(e.message);
-            });
+                }
+            } catch (e) {
+                if (active) {
+                    setError((e as Error).message);
+                }
+            }
+        };
+        void loadContext();
         return () => {
             active = false;
             element?.close();
-            if (previous instanceof HTMLElement && previous.isConnected)
+            if (previous instanceof HTMLElement && previous.isConnected) {
                 previous.focus();
+            }
         };
     }, []);
     const catalog = context?.catalog;
@@ -75,10 +82,10 @@ export function DiscEditor({
             : mode === 'delete'
               ? 'Delete disc?'
               : 'Restore disc?';
-    const updateMain = (type: number, nextLevel: string) => {
+    const updateMain = (type: number, nextLevel: string): void => {
         const rule = catalog?.mainProgression[entry.disc.rarity]?.[type];
         const percent = catalog?.stats.find(
-            (stat) => stat.type === type,
+            stat => stat.type === type
         )?.percent;
         const value =
             rule && nextLevel !== ''
@@ -92,12 +99,16 @@ export function DiscEditor({
                     : String(
                           percent
                               ? Math.round(value * 10) / 10
-                              : Math.floor(value + 1e-6),
-                      ),
+                              : Math.floor(value + 1e-6)
+                      )
         });
     };
-    const submit = async (action: 'edit' | 'delete' | 'reset') => {
-        if (!context || busyRef.current || saved) return;
+    const submit = async (
+        action: 'edit' | 'delete' | 'reset'
+    ): Promise<void> => {
+        if (!context || busyRef.current || saved) {
+            return;
+        }
         busyRef.current = true;
         setBusy(true);
         setError('');
@@ -106,7 +117,7 @@ export function DiscEditor({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-Import-Token': context.token,
+                    'X-Import-Token': context.token
                 },
                 body: JSON.stringify({
                     action,
@@ -116,26 +127,26 @@ export function DiscEditor({
                     changes: {
                         level: level === '' ? null : Number(level),
                         main,
-                        substats: subs,
-                    },
-                }),
+                        substats: subs
+                    }
+                })
             });
             setSaved(true);
             await onSaved();
             onClose();
         } catch (e) {
             setError(
-                e instanceof Error ? e.message : 'Could not save this disc.',
+                e instanceof Error ? e.message : 'Could not save this disc.'
             );
         } finally {
             busyRef.current = false;
             setBusy(false);
         }
     };
-    const statOptions = (types: number[]) =>
+    const statOptions = (types: number[]): JSX.Element[] | undefined =>
         catalog?.stats
-            .filter((stat) => types.includes(stat.type))
-            .map((stat) => (
+            .filter(stat => types.includes(stat.type))
+            .map(stat => (
                 <option key={stat.type} value={stat.type}>
                     {stat.name}
                     {stat.percent ? ' %' : ' (flat)'}
@@ -144,20 +155,22 @@ export function DiscEditor({
     return (
         <dialog
             ref={dialog}
-            class='disc-editor'
-            aria-labelledby='disc-editor-title'
-            onCancel={(event) => {
+            class="disc-editor"
+            aria-labelledby="disc-editor-title"
+            onCancel={event => {
                 event.preventDefault();
-                if (!busyRef.current) onClose();
+                if (!busyRef.current) {
+                    onClose();
+                }
             }}
         >
             <form
-                onSubmit={(event) => {
+                onSubmit={event => {
                     event.preventDefault();
                     void submit(mode === 'restore' ? 'reset' : mode);
                 }}
             >
-                <h2 id='disc-editor-title'>{title}</h2>
+                <h2 id="disc-editor-title">{title}</h2>
                 <p>
                     {entry.disc.set_effect.name} · Slot {entry.disc.position} ·{' '}
                     {entry.disc.rarity}-rank ·{' '}
@@ -165,7 +178,7 @@ export function DiscEditor({
                 </p>
                 {mode === 'edit' ? (
                     <>
-                        <p class='muted'>
+                        <p class="muted">
                             Local corrections apply to inventory and
                             optimization, not the game. Enter the actual stats
                             you see after upgrading. Flat and percentage stats
@@ -175,70 +188,71 @@ export function DiscEditor({
                             <label>
                                 Level
                                 <input
-                                    aria-label='Disc level'
-                                    type='number'
-                                    min='0'
+                                    aria-label="Disc level"
+                                    type="number"
+                                    min="0"
                                     max={
                                         { S: 15, A: 12, B: 9 }[
                                             entry.disc.rarity
                                         ] ?? 15
                                     }
-                                    step='1'
+                                    step="1"
                                     required
                                     value={level}
-                                    onInput={(e) => {
+                                    onInput={e => {
                                         setLevel(e.currentTarget.value);
                                         updateMain(
                                             main.type,
-                                            e.currentTarget.value,
+                                            e.currentTarget.value
                                         );
                                     }}
                                 />
                             </label>
                             <h3>Main stat</h3>
-                            <div class='disc-stat-input'>
+                            <div class="disc-stat-input">
                                 <select
-                                    aria-label='Main stat type'
+                                    aria-label="Main stat type"
                                     value={main.type}
-                                    onChange={(e) =>
+                                    onChange={e =>
                                         updateMain(
                                             Number(e.currentTarget.value),
-                                            level,
+                                            level
                                         )
                                     }
                                 >
                                     {statOptions(
                                         catalog?.slotMains[
                                             entry.disc.position
-                                        ] ?? [],
+                                        ] ?? []
                                     )}
                                 </select>
                                 <input
-                                    aria-label='Main stat value'
-                                    type='number'
-                                    min='0.001'
-                                    step='0.001'
+                                    aria-label="Main stat value"
+                                    type="number"
+                                    min="0.001"
+                                    step="0.001"
                                     required
                                     value={main.value}
-                                    onInput={(e) =>
+                                    onInput={e =>
                                         setMain({
                                             ...main,
-                                            value: e.currentTarget.value,
+                                            value: e.currentTarget.value
                                         })
                                     }
                                 />
                             </div>
-                            <p class='muted'>
+                            <p class="muted">
                                 Main value updates with level; you can correct
                                 it manually.
                             </p>
                             <h3>Substats</h3>
                             {subs.map((stat, index) => (
-                                <div class='disc-stat-input' key={index}>
+                                // oxlint-disable-next-line react/no-array-index-key -- a substat is known by its position: its type and value are what's edited
+                                <div class="disc-stat-input" key={index}>
                                     <select
                                         aria-label={`Substat ${index + 1} type`}
                                         value={stat.type}
-                                        onChange={(e) =>
+                                        onChange={e =>
                                             setSubs(
                                                 subs.map((s, i) =>
                                                     i === index
@@ -247,11 +261,11 @@ export function DiscEditor({
                                                               type: Number(
                                                                   e
                                                                       .currentTarget
-                                                                      .value,
-                                                              ),
+                                                                      .value
+                                                              )
                                                           }
-                                                        : s,
-                                                ),
+                                                        : s
+                                                )
                                             )
                                         }
                                     >
@@ -259,18 +273,18 @@ export function DiscEditor({
                                             Object.keys(
                                                 catalog?.substatUnits[
                                                     entry.disc.rarity
-                                                ] ?? {},
-                                            ).map(Number),
+                                                ] ?? {}
+                                            ).map(Number)
                                         )}
                                     </select>
                                     <input
                                         aria-label={`Substat ${index + 1} value`}
-                                        type='number'
-                                        min='0.001'
-                                        step='0.001'
+                                        type="number"
+                                        min="0.001"
+                                        step="0.001"
                                         required
                                         value={stat.value}
-                                        onInput={(e) =>
+                                        onInput={e =>
                                             setSubs(
                                                 subs.map((s, i) =>
                                                     i === index
@@ -278,21 +292,21 @@ export function DiscEditor({
                                                               ...s,
                                                               value: e
                                                                   .currentTarget
-                                                                  .value,
+                                                                  .value
                                                           }
-                                                        : s,
-                                                ),
+                                                        : s
+                                                )
                                             )
                                         }
                                     />
                                     <button
-                                        type='button'
+                                        type="button"
                                         aria-label={`Remove substat ${index + 1}`}
                                         onClick={() =>
                                             setSubs(
                                                 subs.filter(
-                                                    (_, i) => i !== index,
-                                                ),
+                                                    (_, i) => i !== index
+                                                )
                                             )
                                         }
                                     >
@@ -301,23 +315,21 @@ export function DiscEditor({
                                 </div>
                             ))}
                             <button
-                                type='button'
+                                type="button"
                                 disabled={subs.length >= 4}
                                 onClick={() => {
                                     const type = Object.keys(
                                         catalog?.substatUnits[
                                             entry.disc.rarity
-                                        ] ?? {},
+                                        ] ?? {}
                                     )
                                         .map(Number)
                                         .find(
-                                            (type) =>
+                                            type =>
                                                 type !== main.type &&
-                                                !subs.some(
-                                                    (s) => s.type === type,
-                                                ),
+                                                !subs.some(s => s.type === type)
                                         );
-                                    if (type)
+                                    if (type) {
                                         setSubs([
                                             ...subs,
                                             {
@@ -325,15 +337,16 @@ export function DiscEditor({
                                                 value: String(
                                                     catalog?.substatUnits[
                                                         entry.disc.rarity
-                                                    ][type],
-                                                ),
-                                            },
+                                                    ][type]
+                                                )
+                                            }
                                         ]);
+                                    }
                                 }}
                             >
                                 Add substat
                             </button>
-                            <p class='muted'>
+                            <p class="muted">
                                 Values and roll totals must match the level.
                                 Roll counts are derived from your values, not
                                 observed upgrade markers.
@@ -348,36 +361,37 @@ export function DiscEditor({
                     </p>
                 )}
                 {error && (
-                    <p class='error' role='alert'>
+                    <p class="error" role="alert">
                         {saved
                             ? 'Saved locally, but reload failed. Reload the page. '
                             : ''}
                         {error}
                     </p>
                 )}
-                {!context && !error && <p role='status'>Loading editor…</p>}
-                <div class='disc-editor-actions'>
-                    <button type='button' disabled={busy} onClick={onClose}>
+                {!context && !error && <p role="status">Loading editor…</p>}
+                <div class="disc-editor-actions">
+                    <button type="button" disabled={busy} onClick={onClose}>
                         {saved ? 'Close' : 'Cancel'}
                     </button>
                     {entry.edited && mode === 'edit' && (
                         <button
-                            type='button'
+                            type="button"
                             disabled={!context || busy || saved}
                             onClick={() => {
                                 if (
                                     window.confirm(
-                                        'Discard your corrections and restore the original imported stats?',
+                                        'Discard your corrections and restore the original imported stats?'
                                     )
-                                )
+                                ) {
                                     void submit('reset');
+                                }
                             }}
                         >
                             Reset to imported
                         </button>
                     )}
                     <button
-                        type='submit'
+                        type="submit"
                         class={mode === 'delete' ? 'danger-button' : 'primary'}
                         disabled={!context || busy || saved}
                     >

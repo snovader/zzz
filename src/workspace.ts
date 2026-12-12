@@ -6,8 +6,13 @@ export type View = 'agents' | 'discs' | 'optimizer';
 export function workspace(
     view: View,
     snapshot: Snapshot | null,
-    unavailable: string | boolean,
+    unavailable: string | boolean
 ): View | 'loading' | 'onboarding' {
-    if (snapshot) return view;
-    return unavailable ? 'onboarding' : 'loading';
+    if (snapshot) {
+        return view;
+    }
+    // A message, or true, says that the local API failed
+    return unavailable !== false && unavailable !== ''
+        ? 'onboarding'
+        : 'loading';
 }

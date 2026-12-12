@@ -9,7 +9,7 @@ import {
     inventoryDiscs,
     inventoryVersion,
     sortDiscs,
-    statName,
+    statName
 } from '../src/data.ts';
 
 const disc = {
@@ -17,7 +17,7 @@ const disc = {
     position: 5,
     name: 'Feathered Fate [5]',
     set_effect: { id: 34100, name: 'Feathered Fate' },
-    main_properties: [{ type: 12102, name: 'ATK', value: '30%' }],
+    main_properties: [{ type: 12102, name: 'ATK', value: '30%' }]
 };
 const agents = [
     { id: 1, name: 'Agent A', discs: [disc] },
@@ -27,10 +27,10 @@ const agents = [
         discs: [
             {
                 ...disc,
-                main_properties: [{ type: 12103, name: 'ATK', value: '316' }],
-            },
-        ],
-    },
+                main_properties: [{ type: 12103, name: 'ATK', value: '316' }]
+            }
+        ]
+    }
 ];
 
 test('disc browsing sorts by set, ascending slot, descending level without mutating or collapsing copies', () => {
@@ -40,8 +40,8 @@ test('disc browsing sorts by set, ascending slot, descending level without mutat
             ...disc,
             set_effect: { id: 1, name: set },
             position: slot,
-            level,
-        },
+            level
+        }
     });
     const entries = [
         entry('z', 'Zeta', 1, 15),
@@ -49,12 +49,12 @@ test('disc browsing sorts by set, ascending slot, descending level without mutat
         entry('slot1', 'Alpha', 1, 0),
         entry('copy-b', 'Alpha', 2, 15),
         entry('middle', 'Alpha', 2, 9),
-        entry('copy-a', 'Alpha', 2, 15),
+        entry('copy-a', 'Alpha', 2, 15)
     ];
     const before = [...entries];
     assert.deepEqual(
-        sortDiscs(entries).map((entry) => entry.key),
-        ['slot1', 'copy-a', 'copy-b', 'middle', 'low', 'z'],
+        sortDiscs(entries).map(entry => entry.key),
+        ['slot1', 'copy-a', 'copy-b', 'middle', 'low', 'z']
     );
     assert.deepEqual(entries, before);
     assert.deepEqual(sortDiscs([]), []);
@@ -62,7 +62,7 @@ test('disc browsing sorts by set, ascending slot, descending level without mutat
 test('identical source IDs remain distinct equipped items', () => {
     const entries = equippedDiscs(agents);
     assert.equal(entries.length, 2);
-    assert.equal(new Set(entries.map((e) => e.key)).size, 2);
+    assert.equal(new Set(entries.map(e => e.key)).size, 2);
 });
 
 test('local corrections preserve copies and deletions suppress equipped fallback', () => {
@@ -74,10 +74,10 @@ test('local corrections preserve copies and deletions suppress equipped fallback
                 {
                     physicalId: 'a',
                     disc: original,
-                    equipped: { agentId: 1, slot: 5 },
+                    equipped: { agentId: 1, slot: 5 }
                 },
-                { physicalId: 'b', disc: original, equipped: null },
-            ],
+                { physicalId: 'b', disc: original, equipped: null }
+            ]
         },
         discEdits: {
             version: 1,
@@ -85,18 +85,18 @@ test('local corrections preserve copies and deletions suppress equipped fallback
                 {
                     key: 'physical:a',
                     original,
-                    replacement: { ...original, level: 12 },
-                },
-            ],
-        },
+                    replacement: { ...original, level: 12 }
+                }
+            ]
+        }
     };
     let entries = inventoryDiscs(snapshot);
     assert.deepEqual(
-        entries.map((entry) => [entry.key, entry.disc.level]),
+        entries.map(entry => [entry.key, entry.disc.level]),
         [
             ['physical:a', 12],
-            ['physical:b', 15],
-        ],
+            ['physical:b', 15]
+        ]
     );
     assert.equal(entries[0].wearer.id, 1);
     assert.equal(entries[0].edited, true);
@@ -104,12 +104,12 @@ test('local corrections preserve copies and deletions suppress equipped fallback
     snapshot.discEdits.items[0].replacement = null;
     entries = inventoryDiscs(snapshot);
     assert.deepEqual(
-        entries.map((entry) => entry.key),
-        ['physical:b'],
+        entries.map(entry => entry.key),
+        ['physical:b']
     );
     assert.deepEqual(
-        deletedDiscs(snapshot).map((entry) => entry.key),
-        ['physical:a'],
+        deletedDiscs(snapshot).map(entry => entry.key),
+        ['physical:a']
     );
     snapshot.discInventory.items[0].disc = { ...original, level: 9 };
     assert.equal(deletedDiscs(snapshot).length, 0);
@@ -124,8 +124,8 @@ test('HoYoLAB-only corrections use agent-slot identity and ignore stat order', (
         level: 0,
         properties: [
             { type: 11103, value: '112' },
-            { type: 20103, value: '2.4%' },
-        ],
+            { type: 20103, value: '2.4%' }
+        ]
     };
     const snapshot = {
         agents: [{ ...agents[0], discs: [original] }],
@@ -135,12 +135,12 @@ test('HoYoLAB-only corrections use agent-slot identity and ignore stat order', (
                     key: '1:5',
                     original: {
                         ...original,
-                        properties: [...original.properties].reverse(),
+                        properties: [...original.properties].reverse()
                     },
-                    replacement: null,
-                },
-            ],
-        },
+                    replacement: null
+                }
+            ]
+        }
     };
     assert.equal(inventoryDiscs(snapshot).length, 0);
     assert.equal(deletedDiscs(snapshot).length, 1);
@@ -150,7 +150,7 @@ test('accepted physical inventory replaces reconciled observations and preserves
     const physical = (physicalId, equipped) => ({
         physicalId,
         disc: { ...disc, properties: [] },
-        equipped,
+        equipped
     });
     const snapshot = {
         agents,
@@ -164,34 +164,31 @@ test('accepted physical inventory replaces reconciled observations and preserves
                     needsReview: {
                         reason: 'equipped-observation-changed',
                         previousAgentId: 1,
-                        previousSlot: 5,
-                    },
-                },
-            ],
-        },
+                        previousSlot: 5
+                    }
+                }
+            ]
+        }
     };
     const entries = inventoryDiscs(snapshot);
     assert.equal(entries.length, 4);
     assert.equal(
-        entries.filter((entry) => entry.source === 'android-scan').length,
-        3,
+        entries.filter(entry => entry.source === 'android-scan').length,
+        3
     );
     assert.equal(
-        entries.some((entry) => entry.key === '1:5'),
-        false,
+        entries.some(entry => entry.key === '1:5'),
+        false
     );
     assert.equal(
-        entries.some((entry) => entry.key === '2:5'),
-        true,
+        entries.some(entry => entry.key === '2:5'),
+        true
     );
-    assert.equal(
-        new Set(entries.map((entry) => entry.key)).size,
-        entries.length,
-    );
+    assert.equal(new Set(entries.map(entry => entry.key)).size, entries.length);
     assert.equal(
         filterDiscs(entries, { ...emptyDiscFilters, wearer: 'unequipped' })
             .length,
-        2,
+        2
     );
 });
 test('combined filters distinguish percentage and flat main stats', () => {
@@ -201,22 +198,22 @@ test('combined filters distinguish percentage and flat main stats', () => {
             ...emptyDiscFilters,
             slot: '5',
             set: '34100',
-            main: '12102',
-        }).map((e) => e.wearer.id),
-        [1],
+            main: '12102'
+        }).map(e => e.wearer.id),
+        [1]
     );
     assert.equal(
         filterDiscs(entries, { ...emptyDiscFilters, slot: '4', main: '12102' })
             .length,
-        0,
+        0
     );
     assert.equal(
         filterDiscs(entries, {
             ...emptyDiscFilters,
             query: ' agent b ',
-            wearer: '2',
+            wearer: '2'
         }).length,
-        1,
+        1
     );
 });
 test('upstream descriptions render as text and stat labels retain units', () => {
@@ -226,25 +223,24 @@ test('upstream descriptions render as text and stat labels retain units', () => 
 });
 
 test('recommended stats keep percentage labels separate and map to the correct Agent totals', async () => {
-    const { recommendedStatName, recommendedTotal } = await import(
-        '../src/data.ts'
-    );
+    const { recommendedStatName, recommendedTotal } =
+        await import('../src/data.ts');
     assert.equal(
         recommendedStatName({ type: 12102, name: 'Percent ATK' }),
-        'ATK %',
+        'ATK %'
     );
     assert.equal(recommendedStatName({ type: 12103, name: 'ATK' }), 'ATK');
     assert.equal(
         recommendedStatName({ type: 31203, name: 'Anomaly Proficiency' }),
-        'AP',
+        'AP'
     );
     const agent = {
         recommendations: {
             stats: [
                 { type: 12102, systemId: 121 },
-                { type: 31203, systemId: 312 },
-            ],
-        },
+                { type: 31203, systemId: 312 }
+            ]
+        }
     };
     assert.equal(recommendedTotal(agent, 2), true);
     assert.equal(recommendedTotal(agent, 8), true);
@@ -257,7 +253,7 @@ test('inventory version changes when a scan reconciles an equipped slot', () => 
     const snapshot = {
         uid: '1',
         completedAt: 'import',
-        agents: [{ ...agents[0], discs: [original] }],
+        agents: [{ ...agents[0], discs: [original] }]
     };
     const version = inventoryVersion(snapshot);
     assert.equal(inventoryVersion(structuredClone(snapshot)), version);
@@ -270,10 +266,10 @@ test('inventory version changes when a scan reconciles an equipped slot', () => 
                 {
                     physicalId: 'a',
                     disc: original,
-                    equipped: { agentId: 1, slot: 5 },
-                },
-            ],
-        },
+                    equipped: { agentId: 1, slot: 5 }
+                }
+            ]
+        }
     };
     assert.notEqual(inventoryVersion(accepted), version);
     const edited = {
@@ -285,10 +281,10 @@ test('inventory version changes when a scan reconciles an equipped slot', () => 
                 {
                     key: 'physical:a',
                     original,
-                    replacement: { ...original, level: 12 },
-                },
-            ],
-        },
+                    replacement: { ...original, level: 12 }
+                }
+            ]
+        }
     };
     assert.notEqual(inventoryVersion(edited), inventoryVersion(accepted));
 });

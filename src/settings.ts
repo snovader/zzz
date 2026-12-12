@@ -4,7 +4,7 @@ import type { CapOptions } from './caps.ts';
 import type { OptimizerSettings, Profile, Rule } from './optimizer.ts';
 
 const METRICS = new Set([
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 232, 315, 316, 317, 318, 319, 323,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 232, 315, 316, 317, 318, 319, 323
 ]);
 const RATING_STATS = new Set([
     '11103',
@@ -16,7 +16,7 @@ const RATING_STATS = new Set([
     '20103',
     '21103',
     '31203',
-    '23203',
+    '23203'
 ]);
 export const INVALID_SETTINGS =
     'Invalid optimizer preferences. Reload and try again.';
@@ -27,11 +27,13 @@ export class InvalidSettingsError extends Error {
     }
 }
 function require(ok: unknown): asserts ok {
-    if (!ok) throw new InvalidSettingsError();
+    if (!ok) {
+        throw new InvalidSettingsError();
+    }
 }
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
-function record(value: unknown) {
+function record(value: unknown): Record<string, unknown> {
     require(isRecord(value));
     return value;
 }
@@ -40,7 +42,7 @@ function numeric(value: unknown, limit = 1_000_000): number {
         typeof value === 'number' &&
             Number.isFinite(value) &&
             value >= 0 &&
-            value <= limit,
+            value <= limit
     );
     return value;
 }
@@ -49,12 +51,12 @@ function identifier(value: unknown): string {
     require(typeof value === 'string' && /^[0-9]{1,30}$/.test(value));
     return value;
 }
-function field(source: Record<string, unknown>, key: string) {
+function field(source: Record<string, unknown>, key: string): unknown {
     require(Object.hasOwn(source, key));
     return source[key];
 }
 // Python treats None and '' as "no choice"; anything else must be an ID.
-const optionalId = (value: unknown) =>
+const optionalId = (value: unknown): string =>
     value === null || value === '' ? '' : identifier(value);
 
 function rule(value: unknown): Rule {
@@ -65,7 +67,7 @@ function rule(value: unknown): Rule {
         weight: numeric(field(r, 'weight')),
         minimum: minimum === null ? null : numeric(minimum),
         cap: cap === null ? null : numeric(cap),
-        afterCap: numeric(field(r, 'afterCap'), 1),
+        afterCap: numeric(field(r, 'afterCap'), 1)
     };
 }
 
@@ -85,13 +87,13 @@ function profile(value: unknown): Profile {
         rules,
         mains,
         fourSet: optionalId(field(p, 'fourSet')),
-        twoSet: optionalId(field(p, 'twoSet')),
+        twoSet: optionalId(field(p, 'twoSet'))
     };
     if (Object.hasOwn(p, 'buildVariant')) {
         require(
             p.buildVariant === 'recommended' ||
                 p.buildVariant === 'crit' ||
-                p.buildVariant === 'anomaly',
+                p.buildVariant === 'anomaly'
         );
         result.buildVariant = p.buildVariant;
     }
@@ -121,7 +123,7 @@ function profile(value: unknown): Profile {
             effectCaps[stat] = {
                 enabled,
                 afterCap: numeric(field(o, 'afterCap'), 1),
-                combatBonus: combatBonus === null ? null : numeric(combatBonus),
+                combatBonus: combatBonus === null ? null : numeric(combatBonus)
             };
         }
         result.effectCaps = effectCaps;
@@ -137,12 +139,14 @@ export function validateSettings(value: unknown): OptimizerSettings {
         const entries = Object.entries(record(field(v, 'profiles')));
         require(entries.length <= 500);
         const profiles: Record<string, Profile> = {};
-        for (const [agent, p] of entries)
+        for (const [agent, p] of entries) {
             profiles[identifier(agent)] = profile(p);
+        }
         const agents = field(v, 'lockedAgents');
         require(Array.isArray(agents) && agents.length <= 500);
-        for (const a of agents)
+        for (const a of agents) {
             require(Number.isInteger(a) && a > 0 && a < 10_000_000);
+        }
         const discs = field(v, 'lockedDiscs');
         require(Array.isArray(discs) && discs.length <= 3000);
         for (const key of discs) {
@@ -158,10 +162,10 @@ export function validateSettings(value: unknown): OptimizerSettings {
             version: 1,
             profiles,
             lockedAgents: [...new Set(agents as number[])].sort(
-                (a, b) => a - b,
+                (a, b) => a - b
             ),
             lockedDiscs: [...new Set(discs as string[])].sort(),
-            discSnapshot: stamp,
+            discSnapshot: stamp
         };
     } catch {
         // Any malformed shape, not only the checks above, is the same error.

@@ -1,32 +1,37 @@
+import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { CapContext } from './caps.ts';
-import { effectCaps } from './caps.ts';
+import { effectCaps, type CapContext } from './caps.ts';
 import type { Agent } from './types.ts';
+
+/** The default context: one object, so that every render passes the same */
+const NO_CONTEXT: CapContext = {};
 
 export function CapNote({
     agent,
     stat,
-    context = {},
+    context = NO_CONTEXT
 }: {
     agent: Agent;
     stat: number;
     context?: CapContext;
-}) {
-    const cap = effectCaps(agent, context).find((c) => c.stat === stat);
-    const [pinned, setPinned] = useState(false),
-        [hover, setHover] = useState(false);
+}): JSX.Element | null {
+    const cap = effectCaps(agent, context).find(c => c.stat === stat);
+    const [pinned, setPinned] = useState(false);
+    const [hover, setHover] = useState(false);
     const [position, setPosition] = useState({ left: 0, top: 0 });
     const root = useRef<HTMLDivElement>(null);
     const open = pinned || hover;
     useEffect(() => {
-        if (!open) return;
-        const outside = (e: PointerEvent) => {
+        if (!open) {
+            return;
+        }
+        const outside = (e: PointerEvent): void => {
             if (!root.current?.contains(e.target as Node)) {
                 setPinned(false);
                 setHover(false);
             }
         };
-        const onEscape = (e: KeyboardEvent) => {
+        const onEscape = (e: KeyboardEvent): void => {
             if (e.key === 'Escape') {
                 setPinned(false);
                 setHover(false);
@@ -39,35 +44,39 @@ export function CapNote({
             document.removeEventListener('keydown', onEscape);
         };
     }, [open]);
-    if (!cap) return null;
-    const show = () => {
+    if (!cap) {
+        return null;
+    }
+    const show = (): void => {
         const rect = root.current?.getBoundingClientRect();
-        if (!rect) return;
+        if (!rect) {
+            return;
+        }
         setPosition({
             left: Math.max(12, Math.min(rect.left, window.innerWidth - 332)),
             top: Math.max(
                 12,
-                Math.min(rect.bottom + 6, window.innerHeight - 330),
-            ),
+                Math.min(rect.bottom + 6, window.innerHeight - 330)
+            )
         });
         setHover(true);
     };
-    const rawCurrent = agent.properties.find((p) => p.type === stat)?.final;
+    const rawCurrent = agent.properties.find(p => p.type === stat)?.final;
     const current = rawCurrent?.trim()
         ? Number(rawCurrent.replace('%', ''))
-        : NaN;
-    const fmt = (n: number) =>
+        : Number.NaN;
+    const fmt = (n: number): string =>
         n.toLocaleString(undefined, { maximumFractionDigits: 2 });
     const id = `cap-note-${agent.id}-${stat}`;
     return (
-        // biome-ignore lint/a11y/useSemanticElements: Groups a trigger and its note, not form fields.
+        // A group of a trigger and its note, not of form fields
         <div
-            role='group'
+            role="group"
             ref={root}
-            class='cap-note'
+            class="cap-note"
             onMouseEnter={show}
             onMouseLeave={() => setHover(false)}
-            onBlur={(e) => {
+            onBlur={e => {
                 if (!root.current?.contains(e.relatedTarget as Node)) {
                     setHover(false);
                     setPinned(false);
@@ -75,8 +84,8 @@ export function CapNote({
             }}
         >
             <button
-                type='button'
-                class='cap-note-button'
+                type="button"
+                class="cap-note-button"
                 aria-label={`${cap.effect} cap information`}
                 aria-expanded={open}
                 aria-controls={id}
@@ -96,15 +105,15 @@ export function CapNote({
             {open && (
                 <div
                     id={id}
-                    role='note'
-                    class='cap-popover'
+                    role="note"
+                    class="cap-popover"
                     style={{
                         left: `${position.left}px`,
-                        top: `${position.top}px`,
+                        top: `${position.top}px`
                     }}
                 >
                     <h4>{cap.effect}</h4>
-                    <p class='cap-status'>
+                    <p class="cap-status">
                         {cap.threshold === null
                             ? 'Threshold needs context or could not be read from this import.'
                             : cap.scope === 'combat'
@@ -113,11 +122,11 @@ export function CapNote({
                     </p>
                     <p>{cap.condition}</p>
                     <p>{cap.remaining}</p>
-                    <p class='cap-source'>
+                    <p class="cap-source">
                         Threshold uses this import’s skill values and supported
                         Mindscapes. Team context comes from saved preferences.
                     </p>
-                    <a href={cap.source} target='_blank' rel='noreferrer'>
+                    <a href={cap.source} target="_blank" rel="noreferrer">
                         Build guide ↗
                     </a>
                 </div>

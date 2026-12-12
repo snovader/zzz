@@ -1,5 +1,4 @@
 import { inventoryDiscs } from './data.ts';
-import type { OptimizerSettings, Profile } from './optimizer.ts';
 import {
     canUse,
     changedFourPieces,
@@ -8,10 +7,12 @@ import {
     loadout,
     number,
     slotViolations,
+    type OptimizerSettings,
+    type Profile
 } from './optimizer.ts';
 import { discQuality } from './ratings.ts';
 import { recommendedProfile } from './recommendations.ts';
-import { searchAgent } from './search.ts';
+import { searchAgent, type BuildCandidate } from './search.ts';
 import type { Disc, Snapshot, Stat } from './types.ts';
 
 // S-rank increments and main-stat progression, shared with the scanner's
@@ -26,7 +27,7 @@ const units: Record<number, [string, number, boolean]> = {
     20103: ['CRIT Rate', 2.4, true],
     21103: ['CRIT DMG', 4.8, true],
     31203: ['Anomaly Proficiency', 9, false],
-    23203: ['PEN', 9, false],
+    23203: ['PEN', 9, false]
 };
 const mains: Record<number, [number, number]> = {
     11103: [550, 110],
@@ -47,7 +48,7 @@ const mains: Record<number, [number, number]> = {
     23103: [6, 1.2],
     12202: [4.5, 0.9],
     31402: [7.5, 1.5],
-    30502: [15, 3],
+    30502: [15, 3]
 };
 const slotMains: Record<number, number[]> = {
     1: [11103],
@@ -55,9 +56,9 @@ const slotMains: Record<number, number[]> = {
     3: [13103],
     4: [11102, 12102, 13102, 20103, 21103, 31203],
     5: [11102, 12102, 13102, 23103, 31503, 31603, 31703, 31803, 31903, 32303],
-    6: [11102, 12102, 13102, 12202, 31402, 30502],
+    6: [11102, 12102, 13102, 12202, 31402, 30502]
 };
-const formatted = (value: number, percent: boolean) =>
+const formatted = (value: number, percent: boolean): string =>
     `${percent ? Number(value.toFixed(3)) : Math.floor(value + 1e-7)}${percent ? '%' : ''}`;
 
 export interface UpgradeOutcome {
@@ -66,15 +67,19 @@ export interface UpgradeOutcome {
 }
 
 export function upgradeValidation(disc: Disc): string | null {
-    if (disc.rarity !== 'S') return 'Only S-rank discs are supported.';
-    if (!Number.isInteger(disc.level) || disc.level < 0 || disc.level > 15)
+    if (disc.rarity !== 'S') {
+        return 'Only S-rank discs are supported.';
+    }
+    if (!Number.isInteger(disc.level) || disc.level < 0 || disc.level > 15) {
         return 'Invalid enhancement level.';
+    }
     const main = disc.main_properties[0];
     if (
         disc.main_properties.length !== 1 ||
         !slotMains[disc.position]?.includes(main?.type)
-    )
+    ) {
         return 'Unsupported main stat or slot.';
+    }
     const [start, step] = mains[main.type];
     const percent = ![11103, 12103, 13103, 31203].includes(main.type);
     const expected = number(formatted(start + step * disc.level, percent))!;
@@ -82,8 +87,9 @@ export function upgradeValidation(disc: Disc): string | null {
         main.value.endsWith('%') !== percent ||
         number(main.value) === null ||
         Math.abs(number(main.value)! - expected) > 0.11
-    )
+    ) {
         return 'Main stat disagrees with its enhancement level.';
+    }
     const stats = disc.properties;
     const milestones = Math.floor(disc.level / 3);
     const total = stats.reduce((sum, s) => sum + (s.rolls ?? 0), 0);
@@ -91,10 +97,10 @@ export function upgradeValidation(disc: Disc): string | null {
         stats.length < 3 ||
         stats.length > 4 ||
         (milestones > 0 && stats.length !== 4) ||
-        new Set(stats.map((s) => s.type)).size !== stats.length ||
+        new Set(stats.map(s => s.type)).size !== stats.length ||
         ![3 + milestones, 4 + milestones].includes(total) ||
-        stats.some((s) => {
-            const unit = units[s.type];
+        stats.some(s => {
+            const unit = units[s.type] as (typeof units)[number] | undefined;
             return (
                 !unit ||
                 s.type === main.type ||
@@ -107,8 +113,9 @@ export function upgradeValidation(disc: Disc): string | null {
                 Math.abs(number(s.value)! - unit[1] * s.rolls!) > 0.11
             );
         })
-    )
+    ) {
         return 'Complete, consistent substat rolls are needed.';
+    }
     return null;
 }
 
@@ -121,14 +128,17 @@ function rolled(type: number, rolls: number): Stat {
 // samples: every legal outcome is included under the equal-chance assumption.
 export function upgradeOutcomes(disc: Disc, target = 15): UpgradeOutcome[] {
     const issue = upgradeValidation(disc);
-    if (issue) throw new Error(issue);
-    if (!Number.isInteger(target) || target < disc.level || target > 15)
+    if (issue) {
+        throw new Error(issue);
+    }
+    if (!Number.isInteger(target) || target < disc.level || target > 15) {
         throw new Error('Invalid target level.');
+    }
     let states = [
         {
-            stats: disc.properties.map((s) => rolled(s.type, s.rolls!)),
-            probability: 1,
-        },
+            stats: disc.properties.map(s => rolled(s.type, s.rolls!)),
+            probability: 1
+        }
     ];
     const remaining = Math.floor(target / 3) - Math.floor(disc.level / 3);
     for (let step = 0; step < remaining; step++) {
@@ -139,22 +149,25 @@ export function upgradeOutcomes(disc: Disc, target = 15): UpgradeOutcome[] {
                     ? Object.keys(units)
                           .map(Number)
                           .filter(
-                              (type) =>
+                              type =>
                                   type !== disc.main_properties[0].type &&
-                                  !state.stats.some((s) => s.type === type),
+                                  !state.stats.some(s => s.type === type)
                           )
-                    : state.stats.map((s) => s.type);
+                    : state.stats.map(s => s.type);
             for (const type of choices) {
-                const stats = state.stats.some((s) => s.type === type)
-                    ? state.stats.map((s) =>
-                          s.type === type ? rolled(type, s.rolls! + 1) : s,
+                const stats = state.stats.some(s => s.type === type)
+                    ? state.stats.map(s =>
+                          s.type === type ? rolled(type, s.rolls! + 1) : s
                       )
                     : [...state.stats, rolled(type, 1)];
-                const key = stats.map((s) => `${s.type}:${s.rolls}`).join('|');
+                const key = stats.map(s => `${s.type}:${s.rolls}`).join('|');
                 const existing = next.get(key);
                 const probability = state.probability / choices.length;
-                if (existing) existing.probability += probability;
-                else next.set(key, { stats, probability });
+                if (existing) {
+                    existing.probability += probability;
+                } else {
+                    next.set(key, { stats, probability });
+                }
             }
         }
         states = [...next.values()];
@@ -174,22 +187,33 @@ export function upgradeOutcomes(disc: Disc, target = 15): UpgradeOutcome[] {
                     name: main.name,
                     value: formatted(
                         start + step * target,
-                        main.value.endsWith('%'),
-                    ),
-                },
+                        main.value.endsWith('%')
+                    )
+                }
             ],
-            properties: stats,
-        },
+            properties: stats
+        }
     }));
 }
 
-export function distribution(values: { value: number; probability: number }[]) {
+export interface Distribution {
+    mean: number;
+    low: number;
+    high: number;
+    min: number;
+    max: number;
+}
+export function distribution(
+    values: Array<{ value: number; probability: number }>
+): Distribution {
     const ordered = [...values].sort((a, b) => a.value - b.value);
-    const quantile = (q: number) => {
+    const quantile = (q: number): number => {
         let cumulative = 0;
         for (const item of ordered) {
             cumulative += item.probability;
-            if (cumulative + 1e-9 >= q) return item.value;
+            if (cumulative + 1e-9 >= q) {
+                return item.value;
+            }
         }
         return ordered.at(-1)!.value;
     };
@@ -198,7 +222,7 @@ export function distribution(values: { value: number; probability: number }[]) {
         low: quantile(0.1),
         high: quantile(0.9),
         min: ordered[0].value,
-        max: ordered.at(-1)!.value,
+        max: ordered.at(-1)!.value
     };
 }
 
@@ -208,19 +232,19 @@ export interface UpgradeSuggestion {
     wearer: string | null;
     agentId: number;
     agent: string;
-    quality: ReturnType<typeof distribution>;
+    quality: Distribution;
     chance: number | null;
     expectedGain: number | null;
     baselineExact: boolean;
     reason: string;
     nextLevel: number;
     action: string;
-    reveal: {
+    reveal: Array<{
         stat: string;
         chance: number;
         improvement: number | null;
         quality: number;
-    }[];
+    }>;
 }
 export interface UpgradeRequest {
     snapshot: Snapshot;
@@ -237,43 +261,44 @@ export interface UpgradeResult {
 
 export function suggestUpgrades(
     request: UpgradeRequest,
-    progress: (message: string) => void = () => {},
+    progress: (message: string) => void = () => {}
 ): UpgradeResult {
     const { snapshot, settings, allowDonors } = request;
     const selected = [...new Set(request.selected)];
     if (
-        !selected.length ||
+        selected.length === 0 ||
         selected.length > 8 ||
-        selected.some((id) => !snapshot.agents.some((a) => a.id === id))
-    )
+        selected.some(id => !snapshot.agents.some(a => a.id === id))
+    ) {
         throw new Error('Select one to eight known agents.');
+    }
     const deadline = performance.now() + 30000;
     const pool = inventoryDiscs(snapshot).filter(
-        (e) => !e.wearer || selected.includes(e.wearer.id) || allowDonors,
+        e => !e.wearer || selected.includes(e.wearer.id) || allowDonors
     );
     const candidates = pool.filter(
-        (e) => e.disc.level < 15 && !isLocked(e, settings, snapshot),
+        e => e.disc.level < 15 && !isLocked(e, settings, snapshot)
     );
-    const invalid = candidates.filter((e) => upgradeValidation(e.disc));
-    const valid = candidates.filter((e) => !upgradeValidation(e.disc));
+    const invalid = candidates.filter(e => upgradeValidation(e.disc));
+    const valid = candidates.filter(e => !upgradeValidation(e.disc));
     const cache = new Map<string, UpgradeOutcome[]>();
     const result: UpgradeResult = {
         suggestions: [],
         skipped: invalid.length,
         timedOut: false,
-        notes: [],
+        notes: []
     };
     for (const id of selected) {
-        const agent = snapshot.agents.find((a) => a.id === id)!;
+        const agent = snapshot.agents.find(a => a.id === id)!;
         if (settings.lockedAgents.includes(id)) {
             result.notes.push(
-                `${agent.name}: protected by optimizer preferences.`,
+                `${agent.name}: protected by optimizer preferences.`
             );
             continue;
         }
         const profile: Profile = recommendedProfile(
             agent,
-            settings.profiles[id],
+            settings.profiles[id]
         );
         progress(`Finding a current build for ${agent.name}…`);
         const reference = searchAgent(
@@ -287,73 +312,84 @@ export function suggestUpgrades(
                 exactLimit: 5000,
                 beamWidth: 48,
                 candidateLimit: 1,
-                deadline: Math.min(deadline, performance.now() + 1500),
-            },
+                deadline: Math.min(deadline, performance.now() + 1500)
+            }
         );
-        const best = reference.builds[0];
+        const best = reference.builds[0] as BuildCandidate | undefined;
         const baseline = best ? loadout(agent, best.keys, snapshot) : null;
-        if (!best)
+        // Read only beside an evaluation, which needs the baseline
+        const referenceScore = best?.score ?? 0;
+        if (!best) {
             result.notes.push(
-                `${agent.name}: no feasible current reference found. Suggestions show roll quality only.`,
+                `${agent.name}: no feasible current reference found. Suggestions show roll quality only.`
             );
+        }
         let misfits = 0;
         for (const entry of valid) {
             if (performance.now() >= deadline) {
                 result.timedOut = true;
                 return finish(result);
             }
-            if (!canUse(entry, agent, settings, snapshot)) continue;
+            if (!canUse(entry, agent, settings, snapshot)) {
+                continue;
+            }
             const disc = entry.disc;
             if (
                 pool.some(
-                    (equipped) =>
+                    equipped =>
                         equipped.wearer?.id === id &&
                         equipped.disc.position === disc.position &&
-                        isLocked(equipped, settings, snapshot),
+                        isLocked(equipped, settings, snapshot)
                 )
-            )
+            ) {
                 continue;
+            }
             const required = profile.mains[disc.position];
             const suggested = profile.guidance?.mains[disc.position];
             if (
                 required
                     ? +required !== disc.main_properties[0].type
-                    : suggested?.length &&
+                    : suggested !== undefined &&
+                      suggested.length > 0 &&
                       !suggested.includes(disc.main_properties[0].type)
-            )
+            ) {
                 continue;
+            }
             const requiredSets = [profile.fourSet, profile.twoSet].filter(
-                Boolean,
+                Boolean
             );
             if (
                 requiredSets.length === 2 &&
                 !requiredSets.includes(String(disc.set_effect.id))
-            )
+            ) {
                 continue;
-            if (discQuality(agent, disc, profile).score === null) continue;
+            }
+            if (discQuality(agent, disc, profile).score === null) {
+                continue;
+            }
             // Rolls never change a disc's set or main stat. If swapping it into
             // the reference breaks a requirement or changes an active 4-piece
             // bonus (which search preserves), no finish can beat the reference.
-            const placed = baseline?.map((d) =>
-                d.position === disc.position ? disc : d,
+            const placed = baseline?.map(d =>
+                d.position === disc.position ? disc : d
             );
             if (
                 placed &&
-                (slotViolations(placed, profile).length ||
-                    changedFourPieces(agent.discs, placed).length)
+                (slotViolations(placed, profile).length > 0 ||
+                    changedFourPieces(agent.discs, placed).length > 0)
             ) {
                 misfits++;
                 continue;
             }
             progress(
-                `Estimating ${agent.name} · ${disc.set_effect.name} [${disc.position}] +${disc.level}…`,
+                `Estimating ${agent.name} · ${disc.set_effect.name} [${disc.position}] +${disc.level}…`
             );
             let outcomes = cache.get(entry.key);
             if (!outcomes) {
                 outcomes = upgradeOutcomes(disc);
                 cache.set(entry.key, outcomes);
             }
-            const qualities: { value: number; probability: number }[] = [];
+            const qualities: Array<{ value: number; probability: number }> = [];
             let chance = 0,
                 gain = 0,
                 minimumGain = Infinity;
@@ -370,23 +406,27 @@ export function suggestUpgrades(
             >();
             for (const outcome of outcomes) {
                 const { probability, disc: projected } = outcome;
-                const projectedQuality = discQuality(agent, projected, profile)
-                    .score!;
+                const projectedQuality = discQuality(
+                    agent,
+                    projected,
+                    profile
+                ).score!;
                 qualities.push({
                     value: projectedQuality,
-                    probability,
+                    probability
                 });
                 const evaluated = baseline
                     ? evaluate(
                           agent,
-                          baseline.map((d) =>
-                              d.position === disc.position ? projected : d,
+                          baseline.map(d =>
+                              d.position === disc.position ? projected : d
                           ),
-                          profile,
+                          profile
                       )
                     : null;
                 const improves =
-                    !!evaluated?.valid && evaluated.score! > best!.score + 1e-7;
+                    !!evaluated?.valid &&
+                    evaluated.score! > referenceScore + 1e-7;
                 if (
                     evaluated?.score === null ||
                     evaluated?.projection.blocked
@@ -399,11 +439,11 @@ export function suggestUpgrades(
                 }
                 if (improves) {
                     chance += probability;
-                    gain += probability * (evaluated!.score! - best!.score);
+                    gain += probability * (evaluated.score! - referenceScore);
                 }
                 minimumGain = Math.min(
                     minimumGain,
-                    improves ? evaluated!.score! - best!.score : 0,
+                    improves ? evaluated.score! - referenceScore : 0
                 );
                 if (disc.properties.length === 3) {
                     const stat = projected.properties[3];
@@ -411,11 +451,13 @@ export function suggestUpgrades(
                         stat: `${stat.name}${stat.value.includes('%') && ['HP', 'ATK', 'DEF'].includes(stat.name) ? ' %' : ''}`,
                         chance: 0,
                         improvement: 0,
-                        quality: 0,
+                        quality: 0
                     };
                     branch.chance += probability;
                     branch.quality += projectedQuality * probability;
-                    if (improves) branch.improvement += probability;
+                    if (improves) {
+                        branch.improvement += probability;
+                    }
                     reveal.set(stat.type, branch);
                 }
             }
@@ -454,27 +496,29 @@ export function suggestUpgrades(
                           : disc.properties.length === 3
                             ? 'Reveal fourth stat'
                             : 'Try next milestone',
-                reveal: [...reveal.values()].map((b) => ({
-                    ...b,
+                reveal: [...reveal.values()].map(b => ({
+                    stat: b.stat,
+                    chance: b.chance,
                     improvement: unknown ? null : b.improvement / b.chance,
-                    quality: b.quality / b.chance,
-                })),
+                    quality: b.quality / b.chance
+                }))
             });
         }
-        if (misfits)
+        if (misfits) {
             result.notes.push(
-                `${agent.name}: ${misfits} disc${misfits === 1 ? '' : 's'} left out because, with the reference's other five slots fixed, the set or main stat would break a requirement or change an active 4-piece bonus.`,
+                `${agent.name}: ${misfits} disc${misfits === 1 ? '' : 's'} left out because, with the reference's other five slots fixed, the set or main stat would break a requirement or change an active 4-piece bonus.`
             );
+        }
     }
     return finish(result);
 }
 
-function finish(result: UpgradeResult) {
+function finish(result: UpgradeResult): UpgradeResult {
     result.suggestions.sort(
         (a, b) =>
             (b.chance ?? -1) - (a.chance ?? -1) ||
             b.quality.mean - a.quality.mean ||
-            a.key.localeCompare(b.key),
+            a.key.localeCompare(b.key)
     );
     return result;
 }

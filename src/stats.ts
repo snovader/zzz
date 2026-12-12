@@ -79,7 +79,7 @@ const PARTS: Record<number, [number, Part]> = {
     31901: [319, 'flat'],
     31903: [319, 'flat'],
     32301: [323, 'flat'],
-    32303: [323, 'flat'],
+    32303: [323, 'flat']
 };
 const NAMES: Record<number, string> = {
     1: 'HP',
@@ -100,7 +100,7 @@ const NAMES: Record<number, string> = {
     317: 'Ice DMG Bonus',
     318: 'Electric DMG Bonus',
     319: 'Ether DMG Bonus',
-    323: 'Wind DMG Bonus',
+    323: 'Wind DMG Bonus'
 };
 const PERCENT = new Set([5, 6, 9, 315, 316, 317, 318, 319, 323]);
 const ELEMENT_BONUS: Record<number, number> = {
@@ -109,7 +109,7 @@ const ELEMENT_BONUS: Record<number, number> = {
     202: 317,
     203: 318,
     204: 323,
-    205: 319,
+    205: 319
 };
 const RUPTURE = 6;
 
@@ -122,7 +122,7 @@ const CONVERSIONS: Record<
 > = {
     // Ben: a share of his initial DEF as ATK. Core level 1 from Prydwen;
     // level 2 matched HoYoLAB's ATK total.
-    1121: { from: 3, to: 2, ratio: { 0: 0.4, 1: 0.46 } },
+    1121: { from: 3, to: 2, ratio: { 0: 0.4, 1: 0.46 } }
 };
 
 // Rupture agents' core passives add Sheer Force per point of Max HP, on top of
@@ -131,66 +131,82 @@ const CONVERSIONS: Record<
 // agent's Sheer Force is unavailable, not guessed.
 const SHEER_FORCE_PER_HP: Record<number, number> = {
     1371: 0.1,
-    1441: 0.1,
+    1441: 0.1
 };
 
-const sum = (values: Props, id: number, amount: number) => {
+const sum = (values: Props, id: number, amount: number): void => {
     values[id] = (values[id] ?? 0) + amount;
 };
 
 /** Unscaled panel stats as HoYoLAB lists them; null for an unknown agent. */
 export function agentProperties(
     sources: StatSources,
-    data: GameData,
+    data: GameData
 ): Stat[] | null {
-    const agent = data.agents[sources.agentId];
+    const agent = data.agents[sources.agentId] as
+        | GameData['agents'][string]
+        | undefined;
     const promotion = agent?.promotion[sources.promotion - 1];
     const core = agent?.core[sources.core];
-    if (!agent || !promotion || !core || sources.level < 1) return null;
+    if (!agent || !promotion || !core || sources.level < 1) {
+        return null;
+    }
 
     const parts: Record<Part, Props> = { base: {}, percent: {}, flat: {} };
     const unknown = new Set<number>();
-    const add = (id: number, value: number) => {
-        const part = PARTS[id];
+    const add = (id: number, value: number): void => {
+        const part = PARTS[id] as [number, Part] | undefined;
         // Unmapped stats that are zero (unused base stats) cannot matter.
-        if (part) sum(parts[part[1]], part[0], value);
-        else if (value) unknown.add(id);
+        if (part) {
+            sum(parts[part[1]], part[0], value);
+        } else if (value) {
+            unknown.add(id);
+        }
     };
     // Agent level, promotion and core stats, in stored units.
     const stored: Props = { ...agent.base };
-    for (const [id, value] of Object.entries(agent.growth))
+    for (const [id, value] of Object.entries(agent.growth)) {
         sum(stored, +id, Math.floor((value * (sources.level - 1)) / 10000));
-    for (const group of [promotion, core])
-        for (const [id, value] of Object.entries(group))
+    }
+    for (const group of [promotion, core]) {
+        for (const [id, value] of Object.entries(group)) {
             sum(stored, +id, value);
-    for (const [id, value] of Object.entries(stored))
+        }
+    }
+    for (const [id, value] of Object.entries(stored)) {
         add(+id, value / (data.scales[id] ?? 1));
+    }
     // Equipment, in displayed units ("12%" is 12).
     const equipment = [
         ...(sources.weapon
             ? [...sources.weapon.main_properties, ...sources.weapon.properties]
             : []),
-        ...sources.discs.flatMap((d) => [
-            ...d.main_properties,
-            ...d.properties,
-        ]),
+        ...sources.discs.flatMap(d => [...d.main_properties, ...d.properties])
     ];
     for (const stat of equipment) {
         const value = number(stat.value);
-        if (value === null) unknown.add(stat.type);
-        else add(stat.type, value);
+        if (value === null) {
+            unknown.add(stat.type);
+        } else {
+            add(stat.type, value);
+        }
     }
     const counts: Props = {};
-    for (const disc of sources.discs) sum(counts, disc.set_effect.id, 1);
+    for (const disc of sources.discs) {
+        sum(counts, disc.set_effect.id, 1);
+    }
     for (const [id, count] of Object.entries(counts)) {
-        const bonus = data.sets[id];
-        if (!bonus) unknown.add(+id);
-        else if (count >= 2)
-            for (const [prop, value] of Object.entries(bonus))
+        const bonus = data.sets[id] as Props | undefined;
+        if (!bonus) {
+            unknown.add(+id);
+        } else if (count >= 2) {
+            for (const [prop, value] of Object.entries(bonus)) {
                 add(+prop, value / (data.scales[prop] ?? 1));
+            }
+        }
     }
 
-    const total = (id: number) => {
+    const total = (id: number): number => {
         const base = parts.base[id] ?? 0;
         const raw = base * (1 + (parts.percent[id] ?? 0) / 100);
         // HP rounds up and the others down, as the game displays them.
@@ -203,9 +219,12 @@ export function agentProperties(
         return rounded + (parts.flat[id] ?? 0);
     };
     const totals = new Map<number, number | null>();
-    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 232, 20])
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 232, 20]) {
         totals.set(id, total(id));
-    const conversion = CONVERSIONS[sources.agentId];
+    }
+    const conversion = CONVERSIONS[sources.agentId] as
+        | (typeof CONVERSIONS)[number]
+        | undefined;
     if (conversion) {
         const ratio = conversion.ratio[sources.core];
         const from = totals.get(conversion.from)!;
@@ -213,7 +232,7 @@ export function agentProperties(
             conversion.to,
             ratio === undefined || from === null
                 ? null
-                : totals.get(conversion.to)! + Math.floor(from * ratio),
+                : totals.get(conversion.to)! + Math.floor(from * ratio)
         );
     }
     const rupture = sources.specialty === RUPTURE;
@@ -225,11 +244,13 @@ export function agentProperties(
             19,
             atk == null || hp == null || perHp === undefined
                 ? null
-                : Math.floor(atk * 0.3) + Math.floor(hp * perHp),
+                : Math.floor(atk * 0.3) + Math.floor(hp * perHp)
         );
     }
     const element = ELEMENT_BONUS[sources.element];
-    if (element) totals.set(element, parts.flat[element] ?? 0);
+    if (element) {
+        totals.set(element, parts.flat[element] ?? 0);
+    }
 
     const shown = [
         1,
@@ -241,9 +262,9 @@ export function agentProperties(
         7,
         8,
         ...(rupture ? [19, 20] : [9, 11, 232]),
-        ...(element ? [element] : []),
+        ...(element ? [element] : [])
     ];
-    return shown.map((id) => {
+    return shown.map(id => {
         const value = totals.get(id) ?? null;
         // HoYoLAB omits some bases; computed ones are always known.
         const base = [1, 2, 3, 4, 7, 11].includes(id)
@@ -255,14 +276,17 @@ export function agentProperties(
             name: NAMES[id],
             type: id,
             value: base === null ? '' : format(id, base),
-            final: known ? format(id, value) : '',
+            final: known ? format(id, value) : ''
         };
     });
 }
 
-function format(id: number, value: number) {
-    if (PERCENT.has(id)) return `${(Math.round(value * 10) / 10).toFixed(1)}%`;
-    if (id === 11 || id === 20)
+function format(id: number, value: number): string {
+    if (PERCENT.has(id)) {
+        return `${(Math.round(value * 10) / 10).toFixed(1)}%`;
+    }
+    if (id === 11 || id === 20) {
         return (Math.floor(value * 100 + 1e-6) / 100).toFixed(2);
+    }
     return String(Math.round(value));
 }

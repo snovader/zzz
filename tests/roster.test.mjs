@@ -8,7 +8,7 @@ import {
     epoch,
     equippedKeys,
     evaluate,
-    loadout,
+    loadout
 } from '../src/optimizer.ts';
 import { allocate, searchAgent } from '../src/search.ts';
 
@@ -18,7 +18,7 @@ function fixture(count = 2) {
         name: `Agent ${i + 1}`,
         properties: [
             { type: 2, value: '1000', final: '2000' },
-            { type: 5, final: '50%' },
+            { type: 5, final: '50%' }
         ],
         discs: Array.from({ length: 6 }, (_, j) => ({
             id: j,
@@ -32,23 +32,23 @@ function fixture(count = 2) {
                       {
                           type: i % 2 ? 20103 : 12103,
                           name: 'Stat',
-                          value: i % 2 ? '10%' : '100',
-                      },
+                          value: i % 2 ? '10%' : '100'
+                      }
                   ],
             set_effect: {
                 id: 10,
                 name: 'Test',
-                two_piece_description: 'ATK +10%',
-            },
-        })),
+                two_piece_description: 'ATK +10%'
+            }
+        }))
     }));
     const snapshot = { uid: 'roster', completedAt: 'test', agents };
     const settings = {
         ...emptySettings(),
         discSnapshot: epoch(snapshot),
-        lockedDiscs: agents.flatMap((a) => equippedKeys(a).slice(1)),
+        lockedDiscs: agents.flatMap(a => equippedKeys(a).slice(1)),
         profiles: Object.fromEntries(
-            agents.map((a) => [
+            agents.map(a => [
                 a.id,
                 {
                     ...defaultProfile(a),
@@ -57,20 +57,20 @@ function fixture(count = 2) {
                             weight: 1,
                             minimum: null,
                             cap: null,
-                            afterCap: 0,
-                        },
-                    },
-                },
-            ]),
-        ),
+                            afterCap: 0
+                        }
+                    }
+                }
+            ])
+        )
     };
     return {
         snapshot,
         settings,
-        order: agents.map((a) => a.id),
+        order: agents.map(a => a.id),
         mode: 'balanced',
         allowDonors: false,
-        roster: { budgetMs: 1000 },
+        roster: { budgetMs: 1000 }
     };
 }
 function validate(request, result) {
@@ -79,44 +79,45 @@ function validate(request, result) {
     assert.equal(new Set(all).size, all.length);
     const pool = equippedDiscs(request.snapshot.agents);
     for (const id of request.order) {
-        const a = request.snapshot.agents.find((a) => a.id === id);
+        const a = request.snapshot.agents.find(a => a.id === id);
         assert.equal(
             evaluate(
                 a,
                 loadout(a, result.assignments[id], request.snapshot),
-                request.settings.profiles[id],
+                request.settings.profiles[id]
             ).valid,
-            true,
+            true
         );
-        for (const key of result.assignments[id])
+        for (const key of result.assignments[id]) {
             assert.equal(
                 canUse(
-                    pool.find((e) => e.key === key),
+                    pool.find(e => e.key === key),
                     a,
                     request.settings,
-                    request.snapshot,
+                    request.snapshot
                 ),
-                true,
+                true
             );
+        }
     }
 }
 test('roster search streams a valid baseline and improves through a coordinated trade', () => {
-    const request = fixture(),
-        before = structuredClone(request),
-        updates = [];
+    const request = fixture();
+    const before = structuredClone(request);
+    const updates = [];
     const r = allocate(
         request,
         () => {},
-        (p) => {
+        p => {
             validate(request, p);
             updates.push(p);
-        },
+        }
     );
     validate(request, r);
     assert.ok(updates.length >= 2);
     assert.deepEqual(
         updates[0].assignments[1],
-        equippedKeys(request.snapshot.agents[0]),
+        equippedKeys(request.snapshot.agents[0])
     );
     assert.equal(r.assignments[1][0], '2:1');
     assert.equal(r.assignments[2][0], '1:1');
@@ -130,7 +131,9 @@ test('more than eight agents are allowed only in the bounded roster mode', () =>
     const r = allocate(
         request,
         () => {},
-        (p) => updates.push(p),
+        p => {
+            updates.push(p);
+        }
     );
     validate(request, r);
     assert.ok(updates.length);
@@ -145,13 +148,14 @@ test('protected donors and current disc locks stay fixed', () => {
     validate(request, r);
     assert.deepEqual(
         r.assignments[3],
-        equippedKeys(request.snapshot.agents[2]),
+        equippedKeys(request.snapshot.agents[2])
     );
-    for (const a of request.snapshot.agents)
+    for (const a of request.snapshot.agents) {
         assert.deepEqual(
             r.assignments[a.id].slice(1),
-            equippedKeys(a).slice(1),
+            equippedKeys(a).slice(1)
         );
+    }
 });
 test('bench donations clear donor slots and respect caps and a required 4+2 combination', () => {
     const request = fixture(3);
@@ -162,7 +166,7 @@ test('bench donations clear donor slots and respect caps and a required 4+2 comb
         a.discs[4].set_effect = {
             id: 20,
             name: 'Second',
-            two_piece_description: 'ATK +10%',
+            two_piece_description: 'ATK +10%'
         };
         a.discs[5].set_effect = a.discs[4].set_effect;
         request.settings.profiles[a.id].twoSet = '20';
@@ -172,7 +176,7 @@ test('bench donations clear donor slots and respect caps and a required 4+2 comb
     validate(request, r);
     assert.equal(r.assignments[2][0], '3:1');
     assert.equal(r.assignments[3][0], '');
-    assert.equal(r.results.find((a) => a.agentId === 1).builds[0].score, 50);
+    assert.equal(r.results.find(a => a.agentId === 1).builds[0].score, 50);
 });
 test('insufficient slots fail before search and never emit a partial proposal', () => {
     const request = fixture();
@@ -181,7 +185,9 @@ test('insufficient slots fail before search and never emit a partial proposal', 
     const r = allocate(
         request,
         () => {},
-        () => updates++,
+        () => {
+            updates++;
+        }
     );
     assert.equal(r.complete, false);
     assert.deepEqual(r.assignments, {});
@@ -195,7 +201,9 @@ test('incompatible hard requirements cannot leak an equipped baseline', () => {
     const r = allocate(
         request,
         () => {},
-        () => updates++,
+        () => {
+            updates++;
+        }
     );
     assert.equal(r.complete, false);
     assert.equal(updates, 0);
@@ -211,7 +219,7 @@ test('deadline truncation preserves a valid baseline without claiming exhaustive
         r.settings,
         equippedDiscs(r.snapshot.agents),
         () => {},
-        { exactLimit: 50000, beamWidth: 48, deadline: performance.now() - 1 },
+        { exactLimit: 50000, beamWidth: 48, deadline: performance.now() - 1 }
     );
     assert.equal(search.exact, false);
     assert.equal(search.candidateComplete, false);
@@ -219,11 +227,12 @@ test('deadline truncation preserves a valid baseline without claiming exhaustive
 });
 test('invalid roster budgets and weighted importance are rejected', () => {
     const r = fixture();
-    for (const budgetMs of [NaN, 0, Infinity, 60001])
+    for (const budgetMs of [Number.NaN, 0, Infinity, 60001]) {
         assert.equal(allocate({ ...r, roster: { budgetMs } }).complete, false);
+    }
     assert.equal(
         allocate({ ...r, mode: 'weighted', agentWeights: { 1: 0 } }).complete,
-        false,
+        false
     );
 });
 
@@ -233,21 +242,21 @@ function current(request, result) {
     assert.equal(result.complete, true);
     const all = Object.values(result.assignments).flat().filter(Boolean);
     assert.equal(new Set(all).size, all.length);
-    const keys = new Set(inventoryDiscs(request.snapshot).map((e) => e.key));
+    const keys = new Set(inventoryDiscs(request.snapshot).map(e => e.key));
     for (const r of result.results) {
-        const a = request.snapshot.agents.find((a) => a.id === r.agentId);
+        const a = request.snapshot.agents.find(a => a.id === r.agentId);
         const assigned = result.assignments[a.id];
         assert.ok(
-            assigned.every((key) => keys.has(key)),
-            assigned.join(),
+            assigned.every(key => keys.has(key)),
+            assigned.join()
         );
         assert.equal(
             r.builds[0].score,
             evaluate(
                 a,
                 loadout(a, assigned, request.snapshot),
-                request.settings.profiles[a.id],
-            ).score,
+                request.settings.profiles[a.id]
+            ).score
         );
     }
 }
@@ -257,35 +266,35 @@ test('deleted equipped discs are not part of the roster baseline', () => {
     const [a] = request.snapshot.agents;
     request.snapshot.discInventory = {
         version: 1,
-        items: [2, 3].map((slot) => ({
+        items: [2, 3].map(slot => ({
             physicalId: `spare-${slot}`,
             disc: { ...structuredClone(a.discs[slot - 1]), id: 90 + slot },
-            equipped: null,
-        })),
+            equipped: null
+        }))
     };
     request.snapshot.discEdits = {
         version: 1,
         updatedAt: 'now',
-        items: [2, 3].map((slot) => ({
+        items: [2, 3].map(slot => ({
             key: `1:${slot}`,
             original: a.discs[slot - 1],
-            replacement: null,
-        })),
+            replacement: null
+        }))
     };
     const updates = [];
     const r = allocate(
         request,
         () => {},
-        (p) => {
+        p => {
             current(request, p);
             updates.push(p);
-        },
+        }
     );
     current(request, r);
     assert.ok(updates.length);
     assert.deepEqual(r.assignments[1].slice(1, 3), [
         'physical:spare-2',
-        'physical:spare-3',
+        'physical:spare-3'
     ]);
 });
 test('edited equipped discs are scored as edited in the roster baseline', () => {
@@ -300,19 +309,19 @@ test('edited equipped discs are scored as edited in the roster baseline', () => 
                 original: a.discs[0],
                 replacement: {
                     ...a.discs[0],
-                    properties: [{ type: 20103, name: 'Stat', value: '5%' }],
-                },
-            },
-        ],
+                    properties: [{ type: 20103, name: 'Stat', value: '5%' }]
+                }
+            }
+        ]
     };
     const updates = [];
     const r = allocate(
         request,
         () => {},
-        (p) => {
+        p => {
             current(request, p);
             updates.push(p);
-        },
+        }
     );
     current(request, r);
     assert.equal(updates[0].global.references[1], 55);

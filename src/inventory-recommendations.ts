@@ -1,9 +1,8 @@
-import type { DiscEntry } from './data.ts';
-import { setNameKey } from './data.ts';
+import { setNameKey, type DiscEntry } from './data.ts';
 import type { Profile } from './optimizer.ts';
 import {
     displayRecommendations,
-    recommendedProfile,
+    recommendedProfile
 } from './recommendations.ts';
 import type { Agent, Stat } from './types.ts';
 
@@ -18,50 +17,51 @@ export interface DiscAgentMatch {
 export function inventoryRecommendations(
     entries: DiscEntry[],
     agents: Agent[],
-    profiles: Record<string, Profile> = {},
+    profiles: Record<string, Profile> = {}
 ): Map<string, DiscAgentMatch[]> {
     const roster = [...agents]
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((agent) => {
+        .map(agent => {
             const profile = profiles[agent.id] ?? recommendedProfile(agent);
             return {
                 agent,
                 sets: new Set((profile.guidance?.sets ?? []).map(setNameKey)),
                 substats: new Set(
                     displayRecommendations(agent, profile).stats.map(
-                        (stat) => stat.type,
-                    ),
+                        stat => stat.type
+                    )
                 ),
                 mains: Object.fromEntries(
-                    [4, 5, 6].map((slot) => [
+                    [4, 5, 6].map(slot => [
                         slot,
                         new Set(
                             profile.mains[slot]
                                 ? [Number(profile.mains[slot])]
-                                : (profile.guidance?.mains[slot] ?? []),
-                        ),
-                    ]),
-                ),
+                                : (profile.guidance?.mains[slot] ?? [])
+                        )
+                    ])
+                )
             };
         });
     return new Map(
         entries
-            .filter((entry) => !entry.wearer)
+            .filter(entry => !entry.wearer)
             .map(({ key, disc }) => {
                 const matches = roster.flatMap(
                     ({ agent, substats, mains, sets }) => {
                         // Set and stat suitability must belong to the SAME agent.
                         // Equipped/default optimizer requirements are not evidence
                         // that a set is recommended. Missing set guidance fails closed.
-                        if (!sets.has(setNameKey(disc.set_effect.name)))
+                        if (!sets.has(setNameKey(disc.set_effect.name))) {
                             return [];
+                        }
                         // Imported recommended flags belong to the original wearer, not
                         // another candidate Agent. Match exact types (flat ≠ percentage).
-                        const matchedSubs = disc.properties.filter((stat) =>
-                            substats.has(stat.type),
+                        const matchedSubs = disc.properties.filter(stat =>
+                            substats.has(stat.type)
                         );
-                        const main = disc.main_properties.filter((stat) =>
-                            mains[disc.position]?.has(stat.type),
+                        const main = disc.main_properties.filter(stat =>
+                            mains[disc.position]?.has(stat.type)
                         );
                         // Variable-main slots must match a slot-specific main;
                         // useful substats cannot rescue the wrong main stat.
@@ -72,9 +72,9 @@ export function inventoryRecommendations(
                         return suitable
                             ? [{ agent, main, substats: matchedSubs }]
                             : [];
-                    },
+                    }
                 );
                 return [key, matches];
-            }),
+            })
     );
 }

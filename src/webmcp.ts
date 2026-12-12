@@ -5,23 +5,26 @@ interface Tool {
     description: string;
     inputSchema: object;
     annotations: { readOnlyHint: boolean; untrustedContentHint: boolean };
-    execute: (input: unknown) => unknown | Promise<unknown>;
+    // A result, or a promise of one
+    execute: (input: unknown) => unknown;
 }
 export function registerBuildTools(
     snapshot: Snapshot,
-    select: (id: number) => void,
-) {
+    select: (id: number) => void
+): (() => void) | undefined {
     const context = (
         document as Document & {
             modelContext?: {
                 registerTool: (
                     tool: Tool,
-                    options: { signal: AbortSignal },
+                    options: { signal: AbortSignal }
                 ) => void | Promise<void>;
             };
         }
     ).modelContext;
-    if (!context?.registerTool) return;
+    if (!context?.registerTool) {
+        return undefined;
+    }
     const controller = new AbortController();
     const tools: Tool[] = [
         {
@@ -31,34 +34,43 @@ export function registerBuildTools(
             inputSchema: {
                 type: 'object',
                 properties: { agentId: { type: 'integer' } },
-                additionalProperties: false,
+                additionalProperties: false
             },
             annotations: { readOnlyHint: true, untrustedContentHint: true },
             execute(input) {
-                if (!input || typeof input !== 'object' || Array.isArray(input))
+                if (
+                    !input ||
+                    typeof input !== 'object' ||
+                    Array.isArray(input)
+                ) {
                     throw new Error('Expected an object.');
+                }
                 const args = input as Record<string, unknown>;
-                if (Object.keys(args).some((k) => k !== 'agentId'))
+                if (Object.keys(args).some(k => k !== 'agentId')) {
                     throw new Error('Unknown field.');
+                }
                 if (args.agentId !== undefined) {
-                    if (!Number.isInteger(args.agentId))
-                        throw new Error('agentId must be an integer.');
+                    if (!Number.isInteger(args.agentId)) {
+                        throw new TypeError('agentId must be an integer.');
+                    }
                     const agent = snapshot.agents.find(
-                        (a) => a.id === args.agentId,
+                        a => a.id === args.agentId
                     );
-                    if (!agent) throw new Error('Agent is not in this import.');
+                    if (!agent) {
+                        throw new Error('Agent is not in this import.');
+                    }
                     return { importedAt: snapshot.completedAt, agent };
                 }
                 return {
                     importedAt: snapshot.completedAt,
-                    agents: snapshot.agents.map((a) => ({
+                    agents: snapshot.agents.map(a => ({
                         id: a.id,
                         name: a.name,
                         level: a.level,
-                        discCount: a.discs.length,
-                    })),
+                        discCount: a.discs.length
+                    }))
                 };
-            },
+            }
         },
         {
             name: 'view_agent_build',
@@ -68,36 +80,37 @@ export function registerBuildTools(
                 type: 'object',
                 properties: { agentId: { type: 'integer' } },
                 required: ['agentId'],
-                additionalProperties: false,
+                additionalProperties: false
             },
             annotations: { readOnlyHint: false, untrustedContentHint: false },
             async execute(input) {
-                const args = input as Record<string, unknown>;
+                const args = input as Record<string, unknown> | null;
                 if (
                     !args ||
                     typeof args !== 'object' ||
-                    Object.keys(args).some((k) => k !== 'agentId') ||
+                    Object.keys(args).some(k => k !== 'agentId') ||
                     !Number.isInteger(args.agentId)
-                )
+                ) {
                     throw new Error('Expected an integer agentId.');
-                const agent = snapshot.agents.find(
-                    (a) => a.id === args.agentId,
-                );
-                if (!agent) throw new Error('Agent is not in this import.');
+                }
+                const agent = snapshot.agents.find(a => a.id === args.agentId);
+                if (!agent) {
+                    throw new Error('Agent is not in this import.');
+                }
                 select(agent.id);
-                await new Promise<void>((resolve) =>
-                    requestAnimationFrame(() =>
-                        requestAnimationFrame(() => resolve()),
-                    ),
-                );
+                await new Promise<void>(resolve => {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => resolve());
+                    });
+                });
                 return { view: 'agents', agentId: agent.id, name: agent.name };
-            },
-        },
+            }
+        }
     ];
     for (const tool of tools) {
         try {
             void Promise.resolve(
-                context.registerTool(tool, { signal: controller.signal }),
+                context.registerTool(tool, { signal: controller.signal })
             ).catch(() => {});
         } catch {
             /* Optional browser capability. */

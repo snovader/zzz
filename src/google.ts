@@ -2,7 +2,8 @@ import { DRIVE_SCOPE, DriveAuthError } from './drive.ts';
 
 interface TokenResponse {
     access_token?: string;
-    expires_in: number;
+    // Typed as Google documents it, and converted where read, as a string is also accepted
+    expires_in: number | string;
     scope?: string;
     error?: string;
 }
@@ -19,11 +20,16 @@ interface GoogleApi {
         };
     };
 }
-const googleApi = () => (window as Window & { google?: GoogleApi }).google;
+const googleApi = (): GoogleApi | undefined =>
+    (window as Window & { google?: GoogleApi }).google;
 let loading: Promise<void> | undefined;
 export function prepareGoogle(): Promise<void> {
-    if (googleApi()) return Promise.resolve();
-    if (loading) return loading;
+    if (googleApi()) {
+        return Promise.resolve();
+    }
+    if (loading) {
+        return loading;
+    }
     loading = new Promise<void>((resolve, reject) => {
         const script = document.createElement('script');
         script.src = 'https://accounts.google.com/gsi/client';
@@ -33,32 +39,33 @@ export function prepareGoogle(): Promise<void> {
             loading = undefined;
             reject(
                 new Error(
-                    'Google sign-in did not load. Check your connection and try again.',
-                ),
+                    'Google sign-in did not load. Check your connection and try again.'
+                )
             );
         }, 15000);
-        script.onload = () => {
+        script.addEventListener('load', () => {
             clearTimeout(timer);
-            if (googleApi()) resolve();
-            else {
+            if (googleApi()) {
+                resolve();
+            } else {
                 loading = undefined;
                 reject(
                     new Error(
-                        'Google sign-in is unavailable in this browser. Try Chrome.',
-                    ),
+                        'Google sign-in is unavailable in this browser. Try Chrome.'
+                    )
                 );
             }
-        };
-        script.onerror = () => {
+        });
+        script.addEventListener('error', () => {
             clearTimeout(timer);
             script.remove();
             loading = undefined;
             reject(
                 new Error(
-                    'Google sign-in could not load. Check your connection or content blocker.',
-                ),
+                    'Google sign-in could not load. Check your connection or content blocker.'
+                )
             );
-        };
+        });
         document.head.append(script);
     });
     return loading;
@@ -73,48 +80,55 @@ export function authorizeGoogle(clientId: string): Promise<() => string> {
             () =>
                 reject(
                     new Error(
-                        'Google did not return an authorization response within two minutes. Close any sign-in popup, reload this page, and try again. If you are using the built-in browser, open this app in Chrome.',
-                    ),
+                        'Google did not return an authorization response within two minutes. Close any sign-in popup, reload this page, and try again. If you are using the built-in browser, open this app in Chrome.'
+                    )
                 ),
-            120000,
+            120000
         );
         const google = googleApi();
-        if (!google)
-            return reject(
+        if (!google) {
+            reject(
                 new Error(
-                    'Google sign-in is still loading. Try again in a moment.',
-                ),
+                    'Google sign-in is still loading. Try again in a moment.'
+                )
             );
+            return;
+        }
         const client = google.accounts.oauth2.initTokenClient({
             client_id: clientId,
             scope: DRIVE_SCOPE,
             include_granted_scopes: false,
             callback(response) {
+                const expiresIn = Number(response.expires_in);
                 if (
                     response.error ||
                     !response.access_token ||
-                    !Number.isFinite(Number(response.expires_in)) ||
-                    Number(response.expires_in) <= 0
-                )
-                    return reject(
+                    !Number.isFinite(expiresIn) ||
+                    expiresIn <= 0
+                ) {
+                    reject(
                         new Error(
-                            'Google authorization was not completed. You can try connecting again.',
-                        ),
+                            'Google authorization was not completed. You can try connecting again.'
+                        )
                     );
-                if (!response.scope?.split(' ').includes(DRIVE_SCOPE))
-                    return reject(
+                    return;
+                }
+                if (!response.scope?.split(' ').includes(DRIVE_SCOPE)) {
+                    reject(
                         new Error(
-                            'Allow this app to store its own Google Drive data, then reconnect.',
-                        ),
+                            'Allow this app to store its own Google Drive data, then reconnect.'
+                        )
                     );
+                    return;
+                }
                 const token = response.access_token;
-                const expiry =
-                    Date.now() + Math.max(0, response.expires_in - 60) * 1000;
+                const expiry = Date.now() + Math.max(0, expiresIn - 60) * 1000;
                 resolve(() => {
-                    if (Date.now() >= expiry)
+                    if (Date.now() >= expiry) {
                         throw new DriveAuthError(
-                            'Your Google session expired. Reconnect to Google Drive.',
+                            'Your Google session expired. Reconnect to Google Drive.'
                         );
+                    }
                     return token;
                 });
             },
@@ -123,10 +137,10 @@ export function authorizeGoogle(clientId: string): Promise<() => string> {
                     new Error(
                         error.type === 'popup_closed'
                             ? 'Google sign-in was closed.'
-                            : 'Google sign-in could not open. Allow popups for this app or use Chrome.',
-                    ),
+                            : 'Google sign-in could not open. Allow popups for this app or use Chrome.'
+                    )
                 );
-            },
+            }
         });
         client.requestAccessToken({ prompt: 'select_account' });
     }).finally(() => clearTimeout(timer));

@@ -1,31 +1,39 @@
+import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { DiscSummary, SlotChange } from './DiscSummary.tsx';
 import { inventoryDiscs, inventoryVersion } from './data.ts';
-import type { OptimizerSettings } from './optimizer.ts';
+import { DiscSummary, SlotChange } from './disc-summary.tsx';
 import {
     appliedEffectCaps,
-    CAP_MODEL_VERSION,
     defaultProfile,
     equippedKeys,
     evaluate,
     loadout,
     presentKeys,
+    CAP_MODEL_VERSION,
+    type OptimizerSettings
 } from './optimizer.ts';
 import type { Allocation, SearchProgress, SearchRequest } from './search.ts';
 import { specialtyGroups } from './specialty-priority.ts';
 import type { Agent, Snapshot } from './types.ts';
 
-const fmt = (n: number | null) =>
+/** What `search.worker.ts` posts */
+type WorkerMessage =
+    | { type: 'progress'; progress: SearchProgress }
+    | { type: 'candidate'; result: Allocation }
+    | { type: 'result'; result: Allocation }
+    | { type: 'error'; message: string };
+
+const fmt = (n: number | null): string =>
     n === null
         ? 'Unavailable'
         : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 // Summary cards round like the game does: whole flat stats, one decimal for %
 // and two for Energy Regen, whose totals are small decimals.
-const fmtStat = (n: number | null, digits: number) =>
+const fmtStat = (n: number | null, digits: number): string =>
     n === null
         ? 'Unavailable'
         : n.toLocaleString(undefined, { maximumFractionDigits: digits });
-const statDigits = (row: { id: number; percent: boolean }) =>
+const statDigits = (row: { id: number; percent: boolean }): number =>
     row.percent ? 1 : row.id === 11 ? 2 : 0;
 export function SearchPanel({
     snapshot,
@@ -35,7 +43,7 @@ export function SearchPanel({
     onPreview,
     simpleOrder,
     initialOrder,
-    roster,
+    roster
 }: {
     snapshot: Snapshot;
     settings: OptimizerSettings;
@@ -45,7 +53,7 @@ export function SearchPanel({
     simpleOrder?: number[];
     initialOrder?: number[];
     roster?: { budgetMs: number };
-}) {
+}): JSX.Element {
     const [chosenMode, setMode] = useState<SearchRequest['mode']>('single');
     const mode = roster
         ? 'specialty'
@@ -55,13 +63,15 @@ export function SearchPanel({
               : 'specialty'
           : chosenMode;
     const [agentWeights, setAgentWeights] = useState<Record<string, number>>(
-        {},
+        {}
     );
     const globalMode =
         mode === 'balanced' || mode === 'weighted' || mode === 'specialty';
     const [order, setOrder] = useState<number[]>([agent.id]);
     useEffect(() => {
-        if (initialOrder) setOrder(initialOrder);
+        if (initialOrder) {
+            setOrder(initialOrder);
+        }
     }, [initialOrder]);
     const [addId, setAddId] = useState('');
     const [donorsChecked, setAllowDonors] = useState(false);
@@ -75,7 +85,7 @@ export function SearchPanel({
     const [error, setError] = useState('');
     const worker = useRef<Worker | null>(null);
     const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(
-        undefined,
+        undefined
     );
     const activeOrder = simpleOrder ?? (mode === 'single' ? [agent.id] : order);
     // The inventory is a search input: results reference its keys, which an
@@ -88,10 +98,10 @@ export function SearchPanel({
         allowDonors,
         mode,
         agentWeights,
-        roster,
+        roster
     ]);
     const result = outcome?.key === inputKey ? outcome.result : null;
-    function stop() {
+    function stop(): void {
         worker.current?.terminate();
         worker.current = null;
         clearTimeout(timeout.current);
@@ -113,8 +123,10 @@ export function SearchPanel({
             setOutcome(null);
         }
     }, [importing]);
-    function start() {
-        if (worker.current || importing) return;
+    function start(): void {
+        if (worker.current || importing) {
+            return;
+        }
         setOutcome(null);
         setError('');
         setProgress(null);
@@ -123,34 +135,39 @@ export function SearchPanel({
             const task = new Worker(
                 new URL('./search.worker.ts', import.meta.url),
                 {
-                    type: 'module',
-                },
+                    type: 'module'
+                }
             );
             worker.current = task;
-            task.onmessage = (event) => {
-                if (worker.current !== task) return;
-                if (event.data.type === 'progress')
+            const onMessage = (event: MessageEvent<WorkerMessage>): void => {
+                if (worker.current !== task) {
+                    return;
+                }
+                if (event.data.type === 'progress') {
                     setProgress(event.data.progress);
-                else if (event.data.type === 'candidate')
+                } else if (event.data.type === 'candidate') {
                     setOutcome({ key: inputKey, result: event.data.result });
-                else {
+                } else {
                     stop();
-                    if (event.data.type === 'result')
+                    if (event.data.type === 'result') {
                         setOutcome({
                             key: inputKey,
-                            result: event.data.result,
+                            result: event.data.result
                         });
-                    else setError(event.data.message);
+                    } else {
+                        setError(event.data.message);
+                    }
                 }
             };
-            task.onerror = () => {
+            task.addEventListener('message', onMessage);
+            task.addEventListener('error', () => {
                 if (worker.current === task) {
                     stop();
                     setError(
-                        'The search worker failed. Reload and retry; imported builds are unchanged.',
+                        'The search worker failed. Reload and retry; imported builds are unchanged.'
                     );
                 }
-            };
+            });
             timeout.current = setTimeout(
                 () => {
                     if (worker.current === task) {
@@ -158,11 +175,11 @@ export function SearchPanel({
                         setError(
                             roster
                                 ? 'Time limit reached. The best valid proposal found is retained below.'
-                                : 'Search stopped after 30 seconds. Narrow the pool with main-stat or set requirements and try again. No proposal was applied.',
+                                : 'Search stopped after 30 seconds. Narrow the pool with main-stat or set requirements and try again. No proposal was applied.'
                         );
                     }
                 },
-                roster ? roster.budgetMs + 1000 : 30000,
+                roster ? roster.budgetMs + 1000 : 30000
             );
             const request: SearchRequest = {
                 snapshot,
@@ -171,7 +188,7 @@ export function SearchPanel({
                 mode,
                 allowDonors,
                 agentWeights,
-                roster,
+                roster
             };
             task.postMessage(request);
         } catch {
@@ -179,7 +196,7 @@ export function SearchPanel({
             setError('This browser could not start the search worker.');
         }
     }
-    function move(index: number, delta: number) {
+    function move(index: number, delta: number): void {
         const next = [...order];
         [next[index], next[index + delta]] = [next[index + delta], next[index]];
         setOrder(next);
@@ -187,13 +204,15 @@ export function SearchPanel({
     const pool = inventoryDiscs(snapshot);
     const affected = result?.complete
         ? snapshot.agents.filter(
-              (a) =>
+              a =>
                   JSON.stringify(result.assignments[a.id]) !==
-                  JSON.stringify(equippedKeys(a, snapshot)),
+                  JSON.stringify(equippedKeys(a, snapshot))
           )
         : [];
-    function download() {
-        if (!result?.complete) return;
+    function download(): void {
+        if (!result?.complete) {
+            return;
+        }
         const data = {
             format: 'zzz-allocation-proposal',
             version: 1,
@@ -211,31 +230,31 @@ export function SearchPanel({
             roster,
             capModelVersion: CAP_MODEL_VERSION,
             effectCaps: Object.fromEntries(
-                result.results.map((r) => {
+                result.results.map(r => {
                     const target = snapshot.agents.find(
-                        (a) => a.id === r.agentId,
+                        a => a.id === r.agentId
                     )!;
                     return [
                         target.id,
                         appliedEffectCaps(
                             target,
                             settings.profiles[target.id] ??
-                                defaultProfile(target),
-                        ),
+                                defaultProfile(target)
+                        )
                     ];
-                }),
+                })
             ),
-            discs: pool.map((e) => ({
+            discs: pool.map(e => ({
                 key: e.key,
                 originalWearer: e.wearer?.id ?? null,
-                disc: e.disc,
+                disc: e.disc
             })),
-            note: 'Equipment-stat proposal only. Conditional combat effects are held constant. No in-game changes have been made.',
+            note: 'Equipment-stat proposal only. Conditional combat effects are held constant. No in-game changes have been made.'
         };
         const url = URL.createObjectURL(
             new Blob([JSON.stringify(data, null, 2)], {
-                type: 'application/json',
-            }),
+                type: 'application/json'
+            })
         );
         const link = document.createElement('a');
         link.href = url;
@@ -244,10 +263,10 @@ export function SearchPanel({
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     return (
-        <section class='optimizer-card search-panel'>
-            <div class='optimizer-section-heading'>
+        <section class="optimizer-card search-panel">
+            <div class="optimizer-section-heading">
                 <div>
-                    <span class='eyebrow'>
+                    <span class="eyebrow">
                         {roster
                             ? '2 · OPTIMIZE & REVIEW'
                             : simpleOrder
@@ -259,7 +278,7 @@ export function SearchPanel({
                             ? 'Find a better allocation'
                             : 'Find builds and allocate discs'}
                     </h3>
-                    <p class='muted'>
+                    <p class="muted">
                         Search uses your current preferences, including unsaved
                         edits. All six slots must be filled and constraints must
                         be met.
@@ -269,23 +288,23 @@ export function SearchPanel({
                     <label>
                         Strategy
                         <select
-                            aria-label='Search strategy'
+                            aria-label="Search strategy"
                             value={mode}
-                            onChange={(e) =>
+                            onChange={e =>
                                 setMode(e.currentTarget.value as typeof mode)
                             }
                         >
-                            <option value='single'>Single Agent</option>
-                            <option value='priority'>Priority order</option>
-                            <option value='specialty'>Specialty groups</option>
-                            <option value='balanced'>Balanced</option>
-                            <option value='weighted'>Weighted global</option>
+                            <option value="single">Single Agent</option>
+                            <option value="priority">Priority order</option>
+                            <option value="specialty">Specialty groups</option>
+                            <option value="balanced">Balanced</option>
+                            <option value="weighted">Weighted global</option>
                         </select>
                     </label>
                 )}
             </div>
             {simpleOrder && (
-                <p class='muted'>
+                <p class="muted">
                     {mode === 'single'
                         ? 'Individual optimization'
                         : 'Specialty-group priority'}{' '}
@@ -297,7 +316,7 @@ export function SearchPanel({
                 </p>
             )}
             {mode === 'specialty' && (
-                <div class='specialty-priorities'>
+                <div class="specialty-priorities">
                     <ol>
                         {specialtyGroups.slice(0, 3).map((g, i) => (
                             <li key={g.label}>
@@ -311,12 +330,12 @@ export function SearchPanel({
                     </ol>
                     <details>
                         <summary>How priorities work</summary>
-                        <p class='muted'>
-                            Optimize each group's lowest retained score, then
+                        <p class="muted">
+                            Optimize each group’s lowest retained score, then
                             its average, before considering the next group. All
                             specialties within a group have equal priority.
                             Lower-priority gains cannot outweigh a
-                            higher-priority group's loss. Every selected agent
+                            higher-priority group’s loss. Every selected agent
                             still needs a valid complete build; locks, selected
                             sets and minimum stats remain required.
                         </p>
@@ -332,7 +351,7 @@ export function SearchPanel({
                         </p>
                     ) : (
                         <>
-                            <p class='muted'>
+                            <p class="muted">
                                 {mode === 'priority'
                                     ? 'Earlier Agents choose first. Ties prefer fewer equipment changes. This greedy strategy can leave later Agents without a valid build; it does not backtrack or maximize a global score.'
                                     : mode === 'specialty'
@@ -342,7 +361,7 @@ export function SearchPanel({
                                         : 'Maximize the weighted average retained score. Agent importance controls the tradeoff; selection order has no priority meaning.'}
                             </p>
                             {globalMode && (
-                                <p class='muted'>
+                                <p class="muted">
                                     Retained score = proposed stat score ÷ best
                                     individual score found with the same pool
                                     and constraints. Individual results may be
@@ -351,38 +370,38 @@ export function SearchPanel({
                                     improvement.
                                 </p>
                             )}
-                            <ol class='priority-list'>
+                            <ol class="priority-list">
                                 {order.map((id, index) => (
-                                    <li>
+                                    <li key={id}>
                                         <b>
                                             {
                                                 snapshot.agents.find(
-                                                    (a) => a.id === id,
+                                                    a => a.id === id
                                                 )?.name
                                             }
                                         </b>
                                         <div>
                                             {mode === 'weighted' && (
-                                                <label class='importance-input'>
+                                                <label class="importance-input">
                                                     Importance
                                                     <input
-                                                        type='number'
-                                                        min='0.01'
-                                                        max='1000'
-                                                        step='0.1'
-                                                        aria-label={`${snapshot.agents.find((a) => a.id === id)?.name} importance`}
+                                                        type="number"
+                                                        min="0.01"
+                                                        max="1000"
+                                                        step="0.1"
+                                                        aria-label={`${snapshot.agents.find(a => a.id === id)?.name} importance`}
                                                         value={
                                                             agentWeights[id] ??
                                                             1
                                                         }
-                                                        onInput={(e) =>
+                                                        onInput={e =>
                                                             setAgentWeights({
                                                                 ...agentWeights,
                                                                 [id]: Number(
                                                                     e
                                                                         .currentTarget
-                                                                        .value,
-                                                                ),
+                                                                        .value
+                                                                )
                                                             })
                                                         }
                                                     />
@@ -391,10 +410,10 @@ export function SearchPanel({
                                             {mode === 'priority' && (
                                                 <>
                                                     <button
-                                                        type='button'
-                                                        class='text-button'
+                                                        type="button"
+                                                        class="text-button"
                                                         disabled={!index}
-                                                        aria-label={`Move ${snapshot.agents.find((a) => a.id === id)?.name} earlier`}
+                                                        aria-label={`Move ${snapshot.agents.find(a => a.id === id)?.name} earlier`}
                                                         onClick={() =>
                                                             move(index, -1)
                                                         }
@@ -402,13 +421,13 @@ export function SearchPanel({
                                                         ↑
                                                     </button>
                                                     <button
-                                                        type='button'
-                                                        class='text-button'
+                                                        type="button"
+                                                        class="text-button"
                                                         disabled={
                                                             index ===
                                                             order.length - 1
                                                         }
-                                                        aria-label={`Move ${snapshot.agents.find((a) => a.id === id)?.name} later`}
+                                                        aria-label={`Move ${snapshot.agents.find(a => a.id === id)?.name} later`}
                                                         onClick={() =>
                                                             move(index, 1)
                                                         }
@@ -418,13 +437,13 @@ export function SearchPanel({
                                                 </>
                                             )}
                                             <button
-                                                type='button'
-                                                class='text-button'
+                                                type="button"
+                                                class="text-button"
                                                 onClick={() =>
                                                     setOrder(
                                                         order.filter(
-                                                            (a) => a !== id,
-                                                        ),
+                                                            a => a !== id
+                                                        )
                                                     )
                                                 }
                                             >
@@ -434,7 +453,7 @@ export function SearchPanel({
                                     </li>
                                 ))}
                             </ol>
-                            <div class='add-priority'>
+                            <div class="add-priority">
                                 <label>
                                     Add Agent
                                     <select
@@ -444,27 +463,25 @@ export function SearchPanel({
                                                 : 'Add allocation Agent'
                                         }
                                         value={addId}
-                                        onChange={(e) =>
+                                        onChange={e =>
                                             setAddId(e.currentTarget.value)
                                         }
                                     >
-                                        <option value=''>
+                                        <option value="">
                                             Choose an Agent
                                         </option>
                                         {snapshot.agents
-                                            .filter(
-                                                (a) => !order.includes(a.id),
-                                            )
-                                            .map((a) => (
-                                                <option value={a.id}>
+                                            .filter(a => !order.includes(a.id))
+                                            .map(a => (
+                                                <option key={a.id} value={a.id}>
                                                     {a.name}
                                                 </option>
                                             ))}
                                     </select>
                                 </label>
                                 <button
-                                    type='button'
-                                    class='secondary'
+                                    type="button"
+                                    class="secondary"
                                     disabled={!addId || order.length >= 8}
                                     onClick={() => {
                                         setOrder([...order, Number(addId)]);
@@ -475,25 +492,23 @@ export function SearchPanel({
                                         ? 'Add to priority order'
                                         : 'Add to allocation'}
                                 </button>
-                                <span class='muted'>Up to 8 Agents</span>
+                                <span class="muted">Up to 8 Agents</span>
                             </div>
                         </>
                     )}
                 </div>
             )}
             {!roster && (
-                <label class='check-line search-donors'>
+                <label class="check-line search-donors">
                     <input
-                        type='checkbox'
+                        type="checkbox"
                         checked={allowDonors}
-                        onChange={(e) =>
-                            setAllowDonors(e.currentTarget.checked)
-                        }
+                        onChange={e => setAllowDonors(e.currentTarget.checked)}
                     />
                     Borrow discs from unselected agents
                 </label>
             )}
-            <p class='muted'>
+            <p class="muted">
                 {roster
                     ? 'Bench agents may donate discs. Protect agents keep their equipment. Existing individual locks remain enforced.'
                     : allowDonors
@@ -502,11 +517,11 @@ export function SearchPanel({
                 {!roster &&
                     'Protected Agents and individual locks are always respected.'}
             </p>
-            <div class='search-actions'>
+            <div class="search-actions">
                 <button
-                    type='button'
-                    class='primary'
-                    disabled={running || importing || !activeOrder.length}
+                    type="button"
+                    class="primary"
+                    disabled={running || importing || activeOrder.length === 0}
                     onClick={start}
                 >
                     {running
@@ -521,14 +536,14 @@ export function SearchPanel({
                 </button>
                 {running && (
                     <button
-                        type='button'
-                        class='secondary'
+                        type="button"
+                        class="secondary"
                         onClick={() => {
                             stop();
                             setError(
                                 roster
                                     ? 'Search stopped. Any valid proposal found is retained below.'
-                                    : 'Search cancelled. Imported builds are unchanged.',
+                                    : 'Search cancelled. Imported builds are unchanged.'
                             );
                         }}
                     >
@@ -536,15 +551,15 @@ export function SearchPanel({
                     </button>
                 )}
                 {result?.complete && (
-                    <button type='button' class='secondary' onClick={download}>
+                    <button type="button" class="secondary" onClick={download}>
                         Download top-choice proposal
                     </button>
                 )}
             </div>
-            <details class='search-method'>
+            <details class="search-method">
                 <summary>Search limits and accuracy</summary>
                 {roster ? (
-                    <p class='muted'>
+                    <p class="muted">
                         Roster search keeps a valid equipped baseline when it
                         meets your requirements, explores up to 32 initial
                         builds per agent, and improves allocations with bounded
@@ -556,7 +571,7 @@ export function SearchPanel({
                         later proposal may exceed 100% retained score.
                     </p>
                 ) : (
-                    <p class='muted'>
+                    <p class="muted">
                         Up to 50,000 combinations: exhaustive within the
                         supported model. Larger pools: a beam search keeps 200
                         partial builds at each slot and may miss better or
@@ -568,19 +583,19 @@ export function SearchPanel({
                 )}
             </details>
             {running && (
-                <p role='status' class='search-progress'>
+                <p role="status" class="search-progress">
                     {progress
-                        ? `${snapshot.agents.find((a) => a.id === progress.agentId)?.name}: ${progress.phase} · ${progress.examined.toLocaleString()} candidates checked`
+                        ? `${snapshot.agents.find(a => a.id === progress.agentId)?.name}: ${progress.phase} · ${progress.examined.toLocaleString()} candidates checked`
                         : 'Preparing search…'}
                 </p>
             )}
             {error && (
-                <p role='alert' class='optimizer-warning'>
+                <p role="alert" class="optimizer-warning">
                     {error}
                 </p>
             )}
             {result && (
-                <div class='search-results'>
+                <div class="search-results">
                     <h4>
                         {result.complete
                             ? running
@@ -589,9 +604,9 @@ export function SearchPanel({
                             : 'Search incomplete — no allocation proposal'}
                     </h4>
                     {simpleOrder && result.complete && (
-                        <div class='quick-result-summary'>
+                        <div class="quick-result-summary">
                             <p>
-                                {result.results.every((r) => r.exact) &&
+                                {result.results.every(r => r.exact) &&
                                 (!result.global || result.global.exact)
                                     ? 'Exhaustive search'
                                     : 'Best found by an approximate search'}{' '}
@@ -599,8 +614,8 @@ export function SearchPanel({
                                 measure preferences, not damage.
                             </p>
                             <section
-                                class='proposal-summary'
-                                aria-label='Proposal summary'
+                                class="proposal-summary"
+                                aria-label="Proposal summary"
                             >
                                 <span>
                                     <strong>{result.results.length}</strong>{' '}
@@ -610,7 +625,7 @@ export function SearchPanel({
                                     <strong>
                                         {
                                             result.results.filter(
-                                                (r) => r.builds[0].changes > 0,
+                                                r => r.builds[0].changes > 0
                                             ).length
                                         }
                                     </strong>{' '}
@@ -621,16 +636,16 @@ export function SearchPanel({
                                         {result.results.reduce(
                                             (sum, r) =>
                                                 sum + r.builds[0].changes,
-                                            0,
+                                            0
                                         )}
                                     </strong>{' '}
                                     slots reassigned
                                 </span>
                             </section>
-                            <div class='allocation-grid'>
-                                {result.results.map((r) => {
+                            <div class="allocation-grid">
+                                {result.results.map(r => {
                                     const a = snapshot.agents.find(
-                                        (a) => a.id === r.agentId,
+                                        a => a.id === r.agentId
                                     )!;
                                     const p = settings.profiles[a.id];
                                     const before = evaluate(a, a.discs, p);
@@ -640,26 +655,26 @@ export function SearchPanel({
                                             a,
                                             presentKeys(
                                                 r.builds[0].keys,
-                                                snapshot,
+                                                snapshot
                                             ),
-                                            snapshot,
+                                            snapshot
                                         ),
-                                        p,
+                                        p
                                     );
                                     const changes =
                                         after.projection.rows.filter(
-                                            (row) =>
+                                            row =>
                                                 row.delta !== null &&
                                                 Math.abs(row.delta) > 1e-7 &&
                                                 (p.rules[row.id]?.weight ?? 0) >
-                                                    0,
+                                                    0
                                         );
                                     return (
                                         <article
                                             class={`allocation-impact ${r.builds[0].changes ? 'has-changes' : 'unchanged'}`}
                                             key={a.id}
                                         >
-                                            <div class='allocation-heading'>
+                                            <div class="allocation-heading">
                                                 <b>{a.name}</b>
                                                 <span>
                                                     {r.builds[0].changes
@@ -668,11 +683,11 @@ export function SearchPanel({
                                                 </span>
                                             </div>
                                             <p>
-                                                {changes.length
+                                                {changes.length > 0
                                                     ? changes
                                                           .map(
-                                                              (row) =>
-                                                                  `${row.name}: ${fmtStat(row.current, statDigits(row))} → ${fmtStat(row.projected, statDigits(row))}${row.percent ? '%' : ''}`,
+                                                              row =>
+                                                                  `${row.name}: ${fmtStat(row.current, statDigits(row))} → ${fmtStat(row.projected, statDigits(row))}${row.percent ? '%' : ''}`
                                                           )
                                                           .join(' · ')
                                                     : r.builds[0].changes
@@ -680,15 +695,15 @@ export function SearchPanel({
                                                       : 'Keep the currently equipped discs.'}
                                             </p>
                                             {appliedEffectCaps(a, p).map(
-                                                (cap) => {
+                                                cap => {
                                                     const row =
                                                         after.projection.rows.find(
-                                                            (row) =>
+                                                            row =>
                                                                 row.id ===
-                                                                cap.stat,
+                                                                cap.stat
                                                         );
                                                     return (
-                                                        <p>
+                                                        <p key={cap.stat}>
                                                             {cap.effect}:{' '}
                                                             {row?.projected !=
                                                                 null &&
@@ -700,7 +715,7 @@ export function SearchPanel({
                                                             ·{' '}
                                                             {fmt(
                                                                 row?.projected ??
-                                                                    null,
+                                                                    null
                                                             )}{' '}
                                                             /{' '}
                                                             {fmt(cap.threshold)}{' '}
@@ -712,20 +727,20 @@ export function SearchPanel({
                                                             .
                                                         </p>
                                                     );
-                                                },
+                                                }
                                             )}
                                             {before.score !== null &&
                                                 after.score !== null &&
                                                 r.builds[0].changes > 0 &&
                                                 Math.abs(
-                                                    after.score - before.score,
+                                                    after.score - before.score
                                                 ) <
                                                     Math.max(
                                                         1,
-                                                        Math.abs(before.score),
+                                                        Math.abs(before.score)
                                                     ) *
                                                         0.001 && (
-                                                    <p class='muted'>
+                                                    <p class="muted">
                                                         Very small modeled score
                                                         change for this agent.
                                                         Keeping the equipped
@@ -742,8 +757,8 @@ export function SearchPanel({
                         </div>
                     )}
                     {simpleOrder &&
-                        result.errors.map((e) => (
-                            <p role='alert' class='optimizer-warning'>
+                        result.errors.map(e => (
+                            <p key={e} role="alert" class="optimizer-warning">
                                 {e}
                             </p>
                         ))}
@@ -752,7 +767,7 @@ export function SearchPanel({
                             Scores, targets and full stat comparisons
                         </summary>
                         {result.global && (
-                            <div class='global-summary'>
+                            <div class="global-summary">
                                 <p>
                                     <b>
                                         {result.global.exact
@@ -767,15 +782,15 @@ export function SearchPanel({
                                           : 'Weighted average retained score'}
                                     : {fmt(result.global.objective * 100)}%
                                 </p>
-                                {result.global.specialtyGroups?.map((g) => (
+                                {result.global.specialtyGroups?.map(g => (
                                     <p key={g.group}>
                                         Group {g.group} · {g.label}: lowest{' '}
                                         {fmt(g.minimum * 100)}% · average{' '}
                                         {fmt(g.average * 100)}%
                                     </p>
                                 ))}
-                                <div class='optimizer-table-wrap'>
-                                    <table class='optimizer-table'>
+                                <div class="optimizer-table-wrap">
+                                    <table class="optimizer-table">
                                         <thead>
                                             <tr>
                                                 <th>Agent</th>
@@ -788,14 +803,14 @@ export function SearchPanel({
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {result.results.map((r) => (
-                                                <tr>
+                                            {result.results.map(r => (
+                                                <tr key={r.agentId}>
                                                     <th>
                                                         {
                                                             snapshot.agents.find(
-                                                                (a) =>
+                                                                a =>
                                                                     a.id ===
-                                                                    r.agentId,
+                                                                    r.agentId
                                                             )?.name
                                                         }
                                                     </th>
@@ -804,7 +819,7 @@ export function SearchPanel({
                                                             result.global!
                                                                 .references[
                                                                 r.agentId
-                                                            ],
+                                                            ]
                                                         )}
                                                     </td>
                                                     <td>
@@ -815,7 +830,7 @@ export function SearchPanel({
                                                             result.global!
                                                                 .retained[
                                                                 r.agentId
-                                                            ] * 100,
+                                                            ] * 100
                                                         )}
                                                         %
                                                     </td>
@@ -831,7 +846,7 @@ export function SearchPanel({
                                         </tbody>
                                     </table>
                                 </div>
-                                <p class='muted'>
+                                <p class="muted">
                                     Each individual reference assumes that Agent
                                     can choose first. Joint allocation shares
                                     each disc only once. A higher retained score
@@ -840,14 +855,14 @@ export function SearchPanel({
                                 </p>
                             </div>
                         )}
-                        {result.errors.map((e) => (
-                            <p role='alert' class='optimizer-warning'>
+                        {result.errors.map(e => (
+                            <p key={e} role="alert" class="optimizer-warning">
                                 {e}
                             </p>
                         ))}
-                        {result.results.map((r) => {
+                        {result.results.map(r => {
                             const target = snapshot.agents.find(
-                                (a) => a.id === r.agentId,
+                                a => a.id === r.agentId
                             )!;
                             const profile =
                                 settings.profiles[target.id] ??
@@ -855,15 +870,18 @@ export function SearchPanel({
                             const baseline = evaluate(
                                 target,
                                 target.discs,
-                                profile,
+                                profile
                             );
                             return (
-                                <div class='agent-search-result'>
+                                <div
+                                    class="agent-search-result"
+                                    key={r.agentId}
+                                >
                                     <h4>{target.name}</h4>
                                     {appliedEffectCaps(target, profile).map(
-                                        (cap) => (
+                                        cap => (
                                             <p
-                                                class='applied-cap'
+                                                class="applied-cap"
                                                 key={cap.stat}
                                             >
                                                 {cap.effect}: score tapers at{' '}
@@ -874,9 +892,9 @@ export function SearchPanel({
                                                     ? ` · assumes +${cap.combatBonus} in combat`
                                                     : ''}
                                             </p>
-                                        ),
+                                        )
                                     )}
-                                    <p class='muted'>
+                                    <p class="muted">
                                         {r.exact
                                             ? 'Exhaustive search'
                                             : 'Approximate search'}{' '}
@@ -889,9 +907,9 @@ export function SearchPanel({
                                         <p>
                                             Imported score:{' '}
                                             {fmt(baseline.score)}
-                                            {!baseline.valid
-                                                ? ' (current build does not meet constraints)'
-                                                : ''}
+                                            {baseline.valid
+                                                ? ''
+                                                : ' (current build does not meet constraints)'}
                                         </p>
                                     )}
                                     {(mode === 'single'
@@ -899,7 +917,9 @@ export function SearchPanel({
                                         : r.builds.slice(0, 1)
                                     ).map((build, index) => (
                                         <details
-                                            class='proposed-build'
+                                            // oxlint-disable-next-line react/no-array-index-key -- a build is known by its rank
+                                            key={index}
+                                            class="proposed-build"
                                             open={index === 0}
                                         >
                                             <summary>
@@ -912,20 +932,21 @@ export function SearchPanel({
                                                 {build.changes} changed slots
                                             </summary>
                                             {!result.complete && (
-                                                <p class='optimizer-warning'>
+                                                <p class="optimizer-warning">
                                                     Tentative choice only; a
                                                     later Agent could not be
                                                     allocated.
                                                 </p>
                                             )}
-                                            <div class='proposal-slots'>
+                                            <div class="proposal-slots">
                                                 {build.keys.map((key, slot) => {
                                                     const e = pool.find(
-                                                        (e) => e.key === key,
+                                                        e => e.key === key
                                                     );
-                                                    if (!e)
+                                                    if (!e) {
                                                         return (
-                                                            <p>
+                                                            // oxlint-disable-next-line react/no-array-index-key -- a key's index is its slot
+                                                            <p key={slot}>
                                                                 <b>
                                                                     Slot{' '}
                                                                     {slot + 1}
@@ -937,8 +958,10 @@ export function SearchPanel({
                                                                 </span>
                                                             </p>
                                                         );
+                                                    }
                                                     return (
-                                                        <p>
+                                                        // oxlint-disable-next-line react/no-array-index-key -- a key's index is its slot
+                                                        <p key={slot}>
                                                             <b>
                                                                 Slot {slot + 1}
                                                             </b>
@@ -954,8 +977,8 @@ export function SearchPanel({
                                                     );
                                                 })}
                                             </div>
-                                            <div class='optimizer-table-wrap'>
-                                                <table class='optimizer-table'>
+                                            <div class="optimizer-table-wrap">
+                                                <table class="optimizer-table">
                                                     <thead>
                                                         <tr>
                                                             <th>Stat</th>
@@ -971,21 +994,23 @@ export function SearchPanel({
                                                                 target,
                                                                 presentKeys(
                                                                     build.keys,
-                                                                    snapshot,
+                                                                    snapshot
                                                                 ),
-                                                                snapshot,
+                                                                snapshot
                                                             ),
-                                                            profile,
+                                                            profile
                                                         )
                                                             .projection.rows.filter(
-                                                                (row) =>
+                                                                row =>
                                                                     row.current !==
                                                                         null &&
                                                                     row.delta !==
-                                                                        0,
+                                                                        0
                                                             )
-                                                            .map((row) => (
-                                                                <tr>
+                                                            .map(row => (
+                                                                <tr
+                                                                    key={row.id}
+                                                                >
                                                                     <th>
                                                                         {
                                                                             row.name
@@ -993,7 +1018,7 @@ export function SearchPanel({
                                                                     </th>
                                                                     <td>
                                                                         {fmt(
-                                                                            row.current,
+                                                                            row.current
                                                                         )}
                                                                         {row.percent
                                                                             ? '%'
@@ -1001,7 +1026,7 @@ export function SearchPanel({
                                                                     </td>
                                                                     <td>
                                                                         {fmt(
-                                                                            row.projected,
+                                                                            row.projected
                                                                         )}
                                                                         {row.projected !==
                                                                             null &&
@@ -1017,7 +1042,7 @@ export function SearchPanel({
                                                                             ? '+'
                                                                             : ''}
                                                                         {fmt(
-                                                                            row.delta,
+                                                                            row.delta
                                                                         )}
                                                                         {row.delta !==
                                                                             null &&
@@ -1032,8 +1057,8 @@ export function SearchPanel({
                                             </div>
                                             {mode === 'single' && (
                                                 <button
-                                                    type='button'
-                                                    class='secondary'
+                                                    type="button"
+                                                    class="secondary"
                                                     onClick={() =>
                                                         onPreview(build.keys)
                                                     }
@@ -1050,12 +1075,12 @@ export function SearchPanel({
                     {result.complete && (
                         <>
                             <h4>Equipment changes</h4>
-                            {affected.length ? (
-                                affected.map((a) => {
-                                    const before = equippedKeys(a, snapshot),
-                                        after = result.assignments[a.id];
+                            {affected.length > 0 ? (
+                                affected.map(a => {
+                                    const before = equippedKeys(a, snapshot);
+                                    const after = result.assignments[a.id];
                                     return (
-                                        <div class='swap-agent' key={a.id}>
+                                        <div class="swap-agent" key={a.id}>
                                             <b>
                                                 {a.name}
                                                 {activeOrder.includes(a.id)
@@ -1063,20 +1088,21 @@ export function SearchPanel({
                                                     : ' · gives up discs'}
                                             </b>
                                             {after.map((key, slot) =>
-                                                before[slot] !== key ? (
+                                                before[slot] === key ? null : (
                                                     <SlotChange
+                                                        // oxlint-disable-next-line react/no-array-index-key -- a key's index is its slot
+                                                        key={slot}
                                                         slot={slot + 1}
                                                         from={pool.find(
-                                                            (e) =>
+                                                            e =>
                                                                 e.key ===
-                                                                before[slot],
+                                                                before[slot]
                                                         )}
                                                         to={pool.find(
-                                                            (e) =>
-                                                                e.key === key,
+                                                            e => e.key === key
                                                         )}
                                                     />
-                                                ) : null,
+                                                )
                                             )}
                                         </div>
                                     );
@@ -1091,7 +1117,7 @@ export function SearchPanel({
                     )}
                 </div>
             )}
-            <p class='optimizer-note'>
+            <p class="optimizer-note">
                 Proposals do not change equipment in ZZZ or replace your
                 imported snapshot. Downloads are local files; proposals are not
                 yet stored in Drive. Supported effect caps modify stat

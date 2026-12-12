@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    DriveAuthError,
-    DriveClient,
-    DriveConflictError,
     headIds,
     sha256,
     validateArchive,
+    DriveAuthError,
+    DriveClient,
+    DriveConflictError
 } from '../src/drive.ts';
 
 const file = (revision, parents = [], hash = 'hash') => ({
@@ -19,26 +19,28 @@ const file = (revision, parents = [], hash = 'hash') => ({
         format: '1',
         revision,
         hash,
-        ...Object.fromEntries(parents.map((p, i) => [`parent${i}`, p])),
-    },
+        ...Object.fromEntries(parents.map((p, i) => [`parent${i}`, p]))
+    }
 });
-const response = (data) => new Response(JSON.stringify(data), { status: 200 });
+const response = data => new Response(JSON.stringify(data), { status: 200 });
 
-test('default fetch retains the browser global receiver', async (t) => {
+test('default fetch retains the browser global receiver', async t => {
     let called = false;
-    t.mock.method(globalThis, 'fetch', async function () {
+    t.mock.method(globalThis, 'fetch', function () {
         assert.equal(
             this,
             globalThis,
-            'native Chrome fetch rejects other receivers',
+            'native Chrome fetch rejects other receivers'
         );
         called = true;
-        return response({
-            user: {
-                displayName: 'Example',
-                emailAddress: 'example@example.com',
-            },
-        });
+        return Promise.resolve(
+            response({
+                user: {
+                    displayName: 'Example',
+                    emailAddress: 'example@example.com'
+                }
+            })
+        );
     });
     const client = new DriveClient(() => 'test-token');
     assert.equal((await client.account()).displayName, 'Example');
@@ -56,11 +58,11 @@ test('a remote change rejects save without issuing a write', async () => {
     let calls = 0;
     const client = new DriveClient(
         () => 'test-token',
-        async (_url, options) => {
+        (_url, options) => {
             calls++;
             assert.equal(options.method, undefined);
-            return response({ files: [file('remote')] });
-        },
+            return Promise.resolve(response({ files: [file('remote')] }));
+        }
     );
     await assert.rejects(client.save({ uid: '123' }, []), DriveConflictError);
     assert.equal(calls, 1);
@@ -72,11 +74,14 @@ test('save uploads a new app-data revision with all current parents and a verifi
     let archive, metadata;
     const client = new DriveClient(
         () => 'test-token',
-        async (url, options) => {
+        (url, options) => {
             assert.equal(options.credentials, 'omit');
             assert.equal(options.headers.Authorization, 'Bearer test-token');
-            if (!options.method)
-                return response({ files: [file('a'), file('b')] });
+            if (!options.method) {
+                return Promise.resolve(
+                    response({ files: [file('a'), file('b')] })
+                );
+            }
             assert.equal(options.method, 'POST');
             assert.match(url, /upload\/drive\/v3\/files\?uploadType=multipart/);
             const boundary =
@@ -84,11 +89,13 @@ test('save uploads a new app-data revision with all current parents and a verifi
             const parts = options.body.split(`--${boundary}`);
             metadata = JSON.parse(parts[1].split('\r\n\r\n')[1].trim());
             archive = JSON.parse(parts[2].split('\r\n\r\n')[1].trim());
-            return response({
-                ...file(archive.revision),
-                appProperties: metadata.appProperties,
-            });
-        },
+            return Promise.resolve(
+                response({
+                    ...file(archive.revision),
+                    appProperties: metadata.appProperties
+                })
+            );
+        }
     );
     const saved = await client.save(
         {
@@ -96,23 +103,23 @@ test('save uploads a new app-data revision with all current parents and a verifi
             hash,
             uid: '123',
             importedAt: '2026-01-01T00:00:00Z',
-            summary: { agents: 1, discs: 6 },
+            summary: { agents: 1, discs: 6 }
         },
-        ['b', 'a'],
+        ['b', 'a']
     );
     assert.deepEqual(metadata.parents, ['appDataFolder']);
     assert.deepEqual(archive.parents, ['a', 'b']);
     assert.equal(
         (await validateArchive(archive, saved, '123')).payload,
-        payload,
+        payload
     );
     await assert.rejects(
         validateArchive({ ...archive, payload: 'corrupted' }, saved, '123'),
-        /integrity/,
+        /integrity/
     );
     await assert.rejects(
         validateArchive(archive, saved, '999'),
-        /another ZZZ account/,
+        /another ZZZ account/
     );
 });
 
@@ -120,21 +127,24 @@ test('version listing follows pagination and detects repeated page tokens', asyn
     let calls = 0;
     const client = new DriveClient(
         () => 'test-token',
-        async (url) => {
+        url => {
             calls++;
-            if (calls === 1)
-                return response({
-                    files: [file('b', ['a'])],
-                    nextPageToken: 'next',
-                });
+            if (calls === 1) {
+                return Promise.resolve(
+                    response({
+                        files: [file('b', ['a'])],
+                        nextPageToken: 'next'
+                    })
+                );
+            }
             assert.equal(new URL(url).searchParams.get('pageToken'), 'next');
-            return response({ files: [file('a')] });
-        },
+            return Promise.resolve(response({ files: [file('a')] }));
+        }
     );
     assert.deepEqual(headIds(await client.list('123')), ['b']);
     const broken = new DriveClient(
         () => 'test-token',
-        async () => response({ files: [], nextPageToken: 'same' }),
+        () => Promise.resolve(response({ files: [], nextPageToken: 'same' }))
     );
     await assert.rejects(broken.list('123'), /incomplete version list/);
 });
@@ -142,12 +152,12 @@ test('version listing follows pagination and detects repeated page tokens', asyn
 test('expired authorization is actionable and response details are not exposed', async () => {
     const client = new DriveClient(
         () => 'test-token',
-        async () => new Response('private response', { status: 401 }),
+        () => Promise.resolve(new Response('private response', { status: 401 }))
     );
     await assert.rejects(
         client.list('123'),
-        (error) =>
+        error =>
             error instanceof DriveAuthError &&
-            !error.message.includes('private'),
+            !error.message.includes('private')
     );
 });

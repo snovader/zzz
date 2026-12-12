@@ -21,7 +21,7 @@ export interface EffectCap {
     sourceText: string;
     defaultAfterCap: number;
 }
-const guide = (slug: string) =>
+const guide = (slug: string): string =>
     `https://www.prydwen.gg/zenless/characters/${slug}`;
 const cache = new WeakMap<Agent, Map<number, EffectCap[]>>();
 
@@ -29,13 +29,15 @@ const cache = new WeakMap<Agent, Map<number, EffectCap[]>>();
 // or changed wording yields an unresolved note, never a guessed endgame cap.
 export function effectCaps(
     agent: Agent,
-    context: CapContext = {},
+    context: CapContext = {}
 ): EffectCap[] {
     const teamSize = context.anomalyTeamSize ?? 0;
     const stored = cache.get(agent)?.get(teamSize);
-    if (stored) return stored;
+    if (stored) {
+        return stored;
+    }
     const text = (agent.skills ?? [])
-        .flatMap((s) => s.items.map((i) => clean(i.text)))
+        .flatMap(s => s.items.map(i => clean(i.text)))
         .join('\n');
     const out: EffectCap[] = [];
     const add = (
@@ -47,8 +49,8 @@ export function effectCaps(
         condition = '',
         scope: EffectCap['scope'] = 'initial',
         remaining = 'Extra stats can still improve personal damage or survival; the named buff no longer grows.',
-        defaultAfterCap = 0,
-    ) => {
+        defaultAfterCap = 0
+    ): void => {
         out.push({
             stat,
             threshold:
@@ -63,7 +65,7 @@ export function effectCaps(
             remaining,
             source: guide(slug),
             sourceText: match?.[0] ?? '',
-            defaultAfterCap,
+            defaultAfterCap
         });
     };
     let m: RegExpMatchArray | null;
@@ -78,12 +80,12 @@ export function effectCaps(
                 m,
                 'Assumes the Core CRIT Rate buff is active. The initial-stat target subtracts the imported skill bonus from 100%; other team and W-engine combat bonuses are not included. Disable this cap to score outside the buff window.',
                 'initial',
-                'Extra CRIT Rate only helps outside this buff window; CRIT DMG and ATK can still improve damage.',
+                'Extra CRIT Rate only helps outside this buff window; CRIT DMG and ATK can still improve damage.'
             );
             break;
         case 1421:
             m = text.match(
-                /Sheer Force boost equal to ([\d.]+)% of Pan Yinhu's initial ATK[\s\S]*?Sheer Force provided by this effect cannot exceed ([\d.]+) points/,
+                /Sheer Force boost equal to ([\d.]+)% of Pan Yinhu's initial ATK[\s\S]*?Sheer Force provided by this effect cannot exceed ([\d.]+) points/
             );
             add(
                 2,
@@ -91,12 +93,12 @@ export function effectCaps(
                 'Meridian Flow Sheer Force buff',
                 'pan-yinhu',
                 m,
-                'Meridian Flow active after the receiving Agent enters through Quick Assist or Chain Attack. Uses the imported Core skill values.',
+                'Meridian Flow active after the receiving Agent enters through Quick Assist or Chain Attack. Uses the imported Core skill values.'
             );
             break;
         case 1491:
             m = text.match(
-                /equal to ([\d.]+)% of Sunna's initial ATK, up to a maximum of ([\d.]+) ATK/,
+                /equal to ([\d.]+)% of Sunna's initial ATK, up to a maximum of ([\d.]+) ATK/
             );
             add(
                 2,
@@ -104,22 +106,22 @@ export function effectCaps(
                 'Team ATK buff',
                 'sunna',
                 m,
-                'Angelic Chord-ination active.',
+                'Angelic Chord-ination active.'
             );
             break;
         case 1311: {
             m = text.match(
-                /equal to ([\d.]+)% of Astra Yao's initial ATK, up to a maximum of ([\d.]+)/,
+                /equal to ([\d.]+)% of Astra Yao's initial ATK, up to a maximum of ([\d.]+)/
             );
-            let rate = m ? +m[1] : 0,
-                maximum = m ? +m[2] : 0;
+            let rate = m ? +m[1] : 0;
+            let maximum = m ? +m[2] : 0;
             let condition = 'Idyllic Cadenza ATK buff active.';
             if (agent.rank >= 2) {
                 const rankText = clean(
-                    agent.ranks?.find((r) => r.position === 2)?.desc ?? '',
+                    agent.ranks?.find(r => r.position === 2)?.desc ?? ''
                 );
                 const extra = rankText.match(
-                    /further increased by ([\d.]+)%.*increased maximum of ([\d.]+)/s,
+                    /further increased by ([\d.]+)%.*increased maximum of ([\d.]+)/s
                 );
                 if (extra) {
                     rate += +extra[1];
@@ -137,13 +139,13 @@ export function effectCaps(
                 'ATK buff',
                 'astra-yao',
                 m,
-                condition,
+                condition
             );
             break;
         }
         case 1411:
             m = text.match(
-                /equal to ([\d.]+)% of Yuzuha's initial ATK, up to a maximum increase of ([\d.]+)/,
+                /equal to ([\d.]+)% of Yuzuha's initial ATK, up to a maximum increase of ([\d.]+)/
             );
             add(
                 2,
@@ -151,10 +153,10 @@ export function effectCaps(
                 'Tanuki Wish ATK buff',
                 'ukinami-yuzuha',
                 m,
-                'Tanuki Wish active.',
+                'Tanuki Wish active.'
             );
             m = text.match(
-                /When Yuzuha's Anomaly Mastery is at ([\d.]+), she grants the full buff effect/,
+                /When Yuzuha's Anomaly Mastery is at ([\d.]+), she grants the full buff effect/
             );
             add(
                 7,
@@ -164,12 +166,12 @@ export function effectCaps(
                 m,
                 'Additional Ability active. Enter the assumed flat in-combat AM bonus in Optimize › Advanced; W-engine and team bonuses are not inferred.',
                 'combat',
-                'Extra AM can still improve Yuzuha’s own anomaly buildup.',
+                'Extra AM can still improve Yuzuha’s own anomaly buildup.'
             );
             break;
         case 1581:
             m = text.match(
-                /equal to ([\d.]+)%?\/([\d.]+)%?\/([\d.]+)% of Remielle's initial ATK, up to a maximum increase of ([\d.]+)/,
+                /equal to ([\d.]+)%?\/([\d.]+)%?\/([\d.]+)% of Remielle's initial ATK, up to a maximum increase of ([\d.]+)/
             );
             add(
                 2,
@@ -181,12 +183,12 @@ export function effectCaps(
                 m,
                 teamSize
                     ? `${teamSize} Anomaly Agent(s) in Remielle’s actual team; Additional Ability active.`
-                    : `Requires the actual Anomaly team size, including Remielle. Three-Anomaly threshold from this import: ${m ? ((+m[4] * 100) / +m[3]).toLocaleString() : 'unavailable'}. Set the team size in Optimize; an allocation group is not a team.`,
+                    : `Requires the actual Anomaly team size, including Remielle. Three-Anomaly threshold from this import: ${m ? ((+m[4] * 100) / +m[3]).toLocaleString() : 'unavailable'}. Set the team size in Optimize; an allocation group is not a team.`
             );
             break;
         case 1451:
             m = text.match(
-                /When Lucia's initial Max HP reaches ([\d.]+), the above bonus effect reaches its maximum value/,
+                /When Lucia's initial Max HP reaches ([\d.]+), the above bonus effect reaches its maximum value/
             );
             add(
                 1,
@@ -194,12 +196,12 @@ export function effectCaps(
                 'Darkbreaker Sheer Force buff',
                 'lucia',
                 m,
-                'Darkbreaker active after a Harmony.',
+                'Darkbreaker active after a Harmony.'
             );
             break;
         case 1341:
             m = text.match(
-                /This bonus reaches its maximum when Zhao's initial Max HP reaches ([\d.]+)/,
+                /This bonus reaches its maximum when Zhao's initial Max HP reaches ([\d.]+)/
             );
             add(
                 1,
@@ -207,12 +209,12 @@ export function effectCaps(
                 'Team damage bonus',
                 'zhao',
                 m,
-                'Additional Ability active and Zhao within an Ether Veil.',
+                'Additional Ability active and Zhao within an Ether Veil.'
             );
             break;
         case 1131:
             m = text.match(
-                /increased by ([\d.]+)% of her initial ATK, up to ([\d.]+)/,
+                /increased by ([\d.]+)% of her initial ATK, up to ([\d.]+)/
             );
             add(
                 2,
@@ -220,12 +222,12 @@ export function effectCaps(
                 'Fly the Flag ATK buff',
                 'soukaku',
                 m,
-                'Consuming Vortex doubles the buff ceiling but does not change the required ATK.',
+                'Consuming Vortex doubles the buff ceiling but does not change the required ATK.'
             );
             break;
         case 1151:
             m = text.match(
-                /ATK increases by ([\d.]+)% of Lucy's initial ATK \+ ([\d.]+), up to a maximum of ([\d.]+)/,
+                /ATK increases by ([\d.]+)% of Lucy's initial ATK \+ ([\d.]+), up to a maximum of ([\d.]+)/
             );
             add(
                 2,
@@ -233,12 +235,12 @@ export function effectCaps(
                 'Cheer On! ATK buff',
                 'lucy',
                 m,
-                'Uses the imported Special skill values, including skill-level increases.',
+                'Uses the imported Special skill values, including skill-level increases.'
             );
             break;
         case 1261:
             m = text.match(
-                /Anomaly Proficiency exceeds ([\d.]+), each extra point raises her ATK by ([\d.]+), up to a maximum of ([\d.]+)/,
+                /Anomaly Proficiency exceeds ([\d.]+), each extra point raises her ATK by ([\d.]+), up to a maximum of ([\d.]+)/
             );
             add(
                 8,
@@ -249,12 +251,12 @@ export function effectCaps(
                 'Passion active. In-combat AP bonuses must be entered explicitly in Optimize › Advanced.',
                 'combat',
                 'AP above this threshold still increases anomaly damage. Above-cap score weight defaults to 100%; this is not a cap on AP damage.',
-                1,
+                1
             );
             break;
         case 1481:
             m = text.match(
-                /initial CRIT Rate surpasses ([\d.]+)%, her Impact increases by ([\d.]+) for each additional 1%, up to a maximum increase of ([\d.]+)/,
+                /initial CRIT Rate surpasses ([\d.]+)%, her Impact increases by ([\d.]+) for each additional 1%, up to a maximum increase of ([\d.]+)/
             );
             add(
                 5,
@@ -264,11 +266,13 @@ export function effectCaps(
                 m,
                 'Uses initial CRIT Rate. At lower Core levels the conversion threshold can exceed 100%.',
                 'initial',
-                'CRIT chance itself stops at 100%; this separate conversion uses the threshold shown.',
+                'CRIT chance itself stops at 100%; this separate conversion uses the threshold shown.'
             );
             break;
     }
-    if (!cache.has(agent)) cache.set(agent, new Map());
+    if (!cache.has(agent)) {
+        cache.set(agent, new Map());
+    }
     cache.get(agent)!.set(teamSize, out);
     return out;
 }
@@ -277,16 +281,20 @@ export function capOptions(cap: EffectCap, context: CapContext): CapOptions {
         context.effectCaps?.[cap.stat] ?? {
             enabled: true,
             afterCap: cap.defaultAfterCap,
-            combatBonus: null,
+            combatBonus: null
         }
     );
 }
 export function scoringCap(cap: EffectCap, context: CapContext): number | null {
     const options = capOptions(cap, context);
-    if (!options.enabled || cap.threshold === null) return null;
-    if (cap.scope === 'combat' && options.combatBonus === null) return null;
+    if (!options.enabled || cap.threshold === null) {
+        return null;
+    }
+    if (cap.scope === 'combat' && options.combatBonus === null) {
+        return null;
+    }
     return Math.max(
         0,
-        cap.threshold - (cap.scope === 'combat' ? options.combatBonus! : 0),
+        cap.threshold - (cap.scope === 'combat' ? options.combatBonus! : 0)
     );
 }

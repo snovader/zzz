@@ -6,7 +6,7 @@ const notes = {
     id: -1,
     icon: '',
     position: 1,
-    set_effect: { id: 33800, name: 'Notes From the Chained' },
+    set_effect: { id: 33800, name: 'Notes From the Chained' }
 };
 const fallback = 'https://enka.network/ui/zzz/SuitNotesFromtheChained.png';
 
@@ -27,18 +27,18 @@ test('imported artwork is preferred, then CDN fallback, then no URL without retr
     assert.equal(discImageSource(disc, new Set([imported])), fallback);
     assert.equal(
         discImageSource(disc, new Set([imported, fallback])),
-        undefined,
+        undefined
     );
     assert.equal(
         discImageSource({ ...notes, icon: fallback }, new Set([fallback])),
-        undefined,
+        undefined
     );
     assert.equal(
         discImageSource(
             { ...notes, icon: 'https://example.test/new.png' },
-            new Set([imported, fallback]),
+            new Set([imported, fallback])
         ),
-        'https://example.test/new.png',
+        'https://example.test/new.png'
     );
 });
 
@@ -46,22 +46,22 @@ test('unknown sets never fabricate URLs from localized names or item IDs', () =>
     const unknown = {
         ...notes,
         id: 33841,
-        set_effect: { id: 99999, name: 'Notes From the Chained' },
+        set_effect: { id: 99999, name: 'Notes From the Chained' }
     };
     assert.equal(discImageSource(unknown), undefined);
     assert.equal(
         discImageSource({
             ...unknown,
-            icon: 'https://example.test/unknown.png',
+            icon: 'https://example.test/unknown.png'
         }),
-        'https://example.test/unknown.png',
+        'https://example.test/unknown.png'
     );
     assert.equal(
         discImageSource({
             ...notes,
-            set_effect: { id: 33800, name: 'Localized name' },
+            set_effect: { id: 33800, name: 'Localized name' }
         }),
-        fallback,
+        fallback
     );
 });
 
@@ -70,11 +70,11 @@ test('non-obvious filenames use explicit mappings instead of generated slugs', (
         [32300, 'SuitChaosMetal'],
         [32700, 'SuitBranch&BladeSong'],
         [32900, 'SuitShadow'],
-        [33000, 'SuitSavior'],
+        [33000, 'SuitSavior']
     ]) {
         assert.equal(
             discImageSource({ ...notes, set_effect: { id } }),
-            `https://enka.network/ui/zzz/${name}.png`,
+            `https://enka.network/ui/zzz/${name}.png`
         );
     }
 });
