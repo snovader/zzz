@@ -1,26 +1,22 @@
 {
     "name": "sixth-slot",
-    "private": true,
     "version": "0.1.0",
+    "private": true,
     "type": "module",
-    "engines": {
-        "node": ">=22.18"
-    },
     "scripts": {
         "dev": "node scripts/dev.mjs",
         "dev:web": "vite --mode web --port 5174",
         "build": "npm run typecheck && vite build",
         "build:web": "npm run typecheck && vite build --mode web",
-        "typecheck": "tsc --noEmit",
+        "typecheck": "tsc -p .",
         "game-data": "uv run --locked python scripts/update_game_data.py",
         "preview": "node scripts/dev.mjs --preview",
         "test": "node --test tests/*.test.mjs && uv run --locked python -m unittest discover -s tests -p 'test_*.py'",
-        "format": "biome format --write .",
-        "format:check": "biome format .",
-        "lint": "biome lint --error-on-warnings .",
-        "lint:fix": "biome lint --write .",
-        "check": "biome check --error-on-warnings . && npm run lint:py && npm run format:py:check",
-        "check:fix": "biome check --write . && npm run format:py",
+        "check": "npm run format:check && npm run lint:check && npm run typecheck && npm run lint:py && npm run format:py:check",
+        "format:check": "oxfmt --check",
+        "format:write": "oxfmt",
+        "lint:check": "oxlint",
+        "lint:write": "oxlint --fix",
         "lint:py": "uv run --locked ruff check",
         "format:py": "uv run --locked ruff format",
         "format:py:check": "uv run --locked ruff format --check"
@@ -29,10 +25,17 @@
         "preact": "^11.0.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.5.15",
         "@preact/preset-vite": "^2.10.6",
+        "@snovader/oxc-config": "^0.5.0",
+        "@snovader/tsconfig": "^0.1.0",
         "@types/node": "^26.6.4",
+        "oxfmt": "^0.81.0",
+        "oxlint": "^1.97.0",
+        "tsrs": "^7.1.0-rc.3",
         "typescript": "^7.0.2",
         "vite": "^8.3.3"
+    },
+    "engines": {
+        "node": ">=22.18"
     }
 }

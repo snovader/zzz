@@ -1,27 +1,34 @@
+import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { statName } from './data.ts';
 import type { OptimizerSettings } from './optimizer.ts';
 import type { Snapshot } from './types.ts';
 import type { UpgradeResult } from './upgrade-potential.ts';
 
-const fmt = (n: number) =>
+const fmt = (n: number): string =>
     n > 0 && n < 0.05
         ? '<0.1'
         : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
-const percent = (n: number | null) =>
+/** What `upgrade.worker.ts` posts */
+type WorkerMessage =
+    | { type: 'progress'; message: string }
+    | { type: 'result'; result: UpgradeResult }
+    | { type: 'error'; message: string };
+
+const percent = (n: number | null): string =>
     n === null ? 'Unavailable' : `${fmt(n * 100)}%`;
 
 export function UpgradePanel({
     snapshot,
     settings,
     selected,
-    importing,
+    importing
 }: {
     snapshot: Snapshot;
     settings: OptimizerSettings;
     selected: number[];
     importing: boolean;
-}) {
+}): JSX.Element {
     const [allowDonors, setAllowDonors] = useState(false);
     const [result, setResult] = useState<UpgradeResult | null>(null);
     const [running, setRunning] = useState(false);
@@ -33,11 +40,6 @@ export function UpgradePanel({
     // Changed inputs invalidate even a completed analysis. Terminating the worker
     // also prevents a stale result from arriving after cancellation or a rescan.
     useEffect(() => {
-        void snapshot;
-        void settings;
-        void selection;
-        void allowDonors;
-        void importing;
         worker.current?.terminate();
         worker.current = null;
         setRunning(false);
@@ -51,7 +53,7 @@ export function UpgradePanel({
         };
     }, [snapshot, settings, selection, allowDonors, importing]);
 
-    const analyze = () => {
+    const analyze = (): void => {
         worker.current?.terminate();
         setResult(null);
         setError('');
@@ -61,36 +63,43 @@ export function UpgradePanel({
         try {
             const active = new Worker(
                 new URL('./upgrade.worker.ts', import.meta.url),
-                { type: 'module' },
+                { type: 'module' }
             );
             worker.current = active;
-            active.onmessage = (event) => {
-                if (worker.current !== active) return;
-                if (event.data.type === 'progress')
-                    setMessage(event.data.message);
-                else {
-                    if (event.data.type === 'result') {
-                        setResult(event.data.result);
-                        setMessage('Analysis complete.');
-                    } else {
-                        setError(event.data.message);
-                        setMessage('');
+            active.addEventListener(
+                'message',
+                (event: MessageEvent<WorkerMessage>) => {
+                    if (worker.current !== active) {
+                        return;
                     }
-                    setRunning(false);
-                    active.terminate();
-                    worker.current = null;
+                    if (event.data.type === 'progress') {
+                        setMessage(event.data.message);
+                    } else {
+                        if (event.data.type === 'result') {
+                            setResult(event.data.result);
+                            setMessage('Analysis complete.');
+                        } else {
+                            setError(event.data.message);
+                            setMessage('');
+                        }
+                        setRunning(false);
+                        active.terminate();
+                        worker.current = null;
+                    }
                 }
-            };
-            active.onerror = () => {
-                if (worker.current !== active) return;
+            );
+            active.addEventListener('error', () => {
+                if (worker.current !== active) {
+                    return;
+                }
                 setError(
-                    'Upgrade analysis could not finish. Try again with fewer agents.',
+                    'Upgrade analysis could not finish. Try again with fewer agents.'
                 );
                 setRunning(false);
                 setMessage('');
                 active.terminate();
                 worker.current = null;
-            };
+            });
             active.postMessage({ snapshot, settings, selected, allowDonors });
         } catch {
             setRunning(false);
@@ -98,45 +107,43 @@ export function UpgradePanel({
             setError('Could not start upgrade analysis.');
         }
     };
-    const groups = [...new Set(result?.suggestions.map((s) => s.key))].map(
-        (key) => result!.suggestions.filter((s) => s.key === key),
+    const groups = [...new Set(result?.suggestions.map(s => s.key))].map(key =>
+        result!.suggestions.filter(s => s.key === key)
     );
     return (
         <section
-            class='optimizer-card upgrade-panel'
-            aria-label='Upgrade suggestions'
+            class="optimizer-card upgrade-panel"
+            aria-label="Upgrade suggestions"
         >
-            <span class='eyebrow'>PLAN YOUR NEXT UPGRADES</span>
+            <span class="eyebrow">PLAN YOUR NEXT UPGRADES</span>
             <h3>Upgrade suggestions</h3>
             <p>
                 Find unfinished discs worth testing for your selected agents.
                 Start with a small upgrade, inspect the result in ZZZ, then
                 rescan to reassess.
             </p>
-            <div class='upgrade-actions'>
-                <label class='check-line'>
+            <div class="upgrade-actions">
+                <label class="check-line">
                     <input
-                        type='checkbox'
+                        type="checkbox"
                         checked={allowDonors}
                         disabled={running}
-                        onChange={(e) =>
-                            setAllowDonors(e.currentTarget.checked)
-                        }
+                        onChange={e => setAllowDonors(e.currentTarget.checked)}
                     />{' '}
                     Include discs equipped by unselected agents
                 </label>
                 <button
-                    type='button'
-                    class='primary'
-                    disabled={running || importing || !selected.length}
+                    type="button"
+                    class="primary"
+                    disabled={running || importing || selected.length === 0}
                     onClick={analyze}
                 >
                     Analyze upgrade potential
                 </button>
                 {running && (
                     <button
-                        type='button'
-                        class='secondary'
+                        type="button"
+                        class="secondary"
                         onClick={() => {
                             worker.current?.terminate();
                             worker.current = null;
@@ -148,11 +155,11 @@ export function UpgradePanel({
                     </button>
                 )}
             </div>
-            <p class='muted'>
+            <p class="muted">
                 Uses current preferences and optimizer protections. Unequipped
                 discs are included. Estimated outcomes stay in this view.
             </p>
-            <details class='upgrade-method'>
+            <details class="upgrade-method">
                 <summary>How estimates and checkpoints work</summary>
                 <p>
                     Each remaining milestone at +3, +6, +9, +12 and +15 adds a
@@ -191,9 +198,9 @@ export function UpgradePanel({
                     saved as inventory.
                 </p>
             </details>
-            {message && <p role='status'>{message}</p>}
+            {message && <p role="status">{message}</p>}
             {error && (
-                <p role='alert' class='notice error'>
+                <p role="alert" class="notice error">
                     {error}
                 </p>
             )}
@@ -206,39 +213,39 @@ export function UpgradePanel({
                             ` ${result.skipped} discs skipped because their rank or stat data is unsupported.`}
                     </p>
                     {result.timedOut && (
-                        <p class='notice'>
+                        <p class="notice">
                             30-second limit reached. This is a partial analysis;
                             some discs or agents were not evaluated. Try fewer
                             agents.
                         </p>
                     )}
-                    {result.notes.map((note) => (
-                        <p key={note} class='muted'>
+                    {result.notes.map(note => (
+                        <p key={note} class="muted">
                             {note}
                         </p>
                     ))}
-                    {!groups.length && (
-                        <p class='empty-state'>
+                    {groups.length === 0 && (
+                        <p class="empty-state">
                             No eligible unfinished discs found for this
                             selection. Check main-stat requirements, sets and
                             protections, or select another agent.
                         </p>
                     )}
-                    <div class='upgrade-grid'>
+                    <div class="upgrade-grid">
                         {groups.slice(0, limit).map(([item, ...others]) => (
-                            <article key={item.key} class='upgrade-card'>
-                                <div class='optimizer-section-heading'>
+                            <article key={item.key} class="upgrade-card">
+                                <div class="optimizer-section-heading">
                                     <h4>
                                         {item.disc.set_effect.name} · Slot{' '}
                                         {item.disc.position}
                                     </h4>
                                     <strong>+{item.disc.level}</strong>
                                 </div>
-                                <p class='upgrade-action'>
+                                <p class="upgrade-action">
                                     {item.action}
                                     {![
                                         'Low priority',
-                                        'Finish to +15',
+                                        'Finish to +15'
                                     ].includes(item.action) &&
                                         ` · next +${item.nextLevel}`}
                                 </p>
@@ -248,7 +255,7 @@ export function UpgradePanel({
                                         ? `equipped by ${item.wearer}`
                                         : 'unequipped'}
                                 </p>
-                                <p class='muted'>
+                                <p class="muted">
                                     Disc{' '}
                                     {item.key
                                         .replace('physical:', '')
@@ -256,11 +263,11 @@ export function UpgradePanel({
                                 </p>
                                 <p>
                                     {item.disc.main_properties
-                                        .map((s) => `${statName(s)} ${s.value}`)
+                                        .map(s => `${statName(s)} ${s.value}`)
                                         .join(' / ')}
                                 </p>
-                                <ul class='upgrade-stats'>
-                                    {item.disc.properties.map((s) => (
+                                <ul class="upgrade-stats">
+                                    {item.disc.properties.map(s => (
                                         <li key={s.type}>
                                             {statName(s)}{' '}
                                             <strong>{s.value}</strong>
@@ -268,11 +275,11 @@ export function UpgradePanel({
                                     ))}
                                 </ul>
                                 {item.disc.properties.length === 3 && (
-                                    <p class='muted'>
+                                    <p class="muted">
                                         Fourth substat revealed at +3
                                     </p>
                                 )}
-                                <dl class='upgrade-metrics'>
+                                <dl class="upgrade-metrics">
                                     <div>
                                         <dt>
                                             Estimated chance to improve build
@@ -297,7 +304,7 @@ export function UpgradePanel({
                                 </dl>
                                 <p>{item.reason}</p>
                                 {item.chance !== null && (
-                                    <p class='muted'>
+                                    <p class="muted">
                                         {item.baselineExact
                                             ? 'Exhaustive'
                                             : 'Approximate'}{' '}
@@ -307,13 +314,13 @@ export function UpgradePanel({
                                         score points.
                                     </p>
                                 )}
-                                {!!item.reveal.length && (
+                                {item.reveal.length > 0 && (
                                     <details>
                                         <summary>
                                             Which fourth stats would help?
                                         </summary>
                                         <ul>
-                                            {item.reveal.map((branch) => (
+                                            {item.reveal.map(branch => (
                                                 <li key={branch.stat}>
                                                     {branch.stat}:{' '}
                                                     {percent(branch.chance)}{' '}
@@ -328,14 +335,14 @@ export function UpgradePanel({
                                         </ul>
                                     </details>
                                 )}
-                                {!!others.length && (
+                                {others.length > 0 && (
                                     <details>
                                         <summary>
                                             Other potential recipients (
                                             {others.length})
                                         </summary>
                                         <ul>
-                                            {others.map((other) => (
+                                            {others.map(other => (
                                                 <li key={other.agentId}>
                                                     {other.agent}:{' '}
                                                     {percent(other.chance)}{' '}
@@ -353,8 +360,8 @@ export function UpgradePanel({
                     </div>
                     {groups.length > limit && (
                         <button
-                            type='button'
-                            class='secondary'
+                            type="button"
+                            class="secondary"
                             onClick={() => setLimit(limit + 20)}
                         >
                             Show 20 more

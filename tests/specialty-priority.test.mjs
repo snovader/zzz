@@ -6,7 +6,7 @@ import {
     epoch,
     equippedKeys,
     evaluate,
-    loadout,
+    loadout
 } from '../src/optimizer.ts';
 import { allocate } from '../src/search.ts';
 import { specialtyGroup, specialtyQuality } from '../src/specialty-priority.ts';
@@ -27,80 +27,84 @@ function fixture(specialties) {
                 {
                     type: 12103,
                     name: 'ATK',
-                    value: String(slot === 0 ? i * 50 : 0),
-                },
+                    value: String(slot === 0 ? i * 50 : 0)
+                }
             ],
             set_effect: {
                 id: 10,
                 name: 'Set',
-                two_piece_description: 'ATK +10%',
-            },
-        })),
+                two_piece_description: 'ATK +10%'
+            }
+        }))
     }));
     const snapshot = { uid: 'tiers', completedAt: 'test', agents };
     const settings = {
         ...emptySettings(),
         discSnapshot: epoch(snapshot),
-        lockedDiscs: agents.flatMap((a) => equippedKeys(a).slice(1)),
+        lockedDiscs: agents.flatMap(a => equippedKeys(a).slice(1)),
         profiles: Object.fromEntries(
-            agents.map((a) => [
+            agents.map(a => [
                 a.id,
                 {
                     ...defaultProfile(a),
                     rules: {
-                        2: { weight: 1, minimum: null, cap: null, afterCap: 0 },
-                    },
-                },
-            ]),
-        ),
+                        2: { weight: 1, minimum: null, cap: null, afterCap: 0 }
+                    }
+                }
+            ])
+        )
     };
     return {
         snapshot,
         settings,
-        order: agents.map((a) => a.id),
+        order: agents.map(a => a.id),
         mode: 'specialty',
-        allowDonors: false,
+        allowDonors: false
     };
 }
 test('specialties map to three equal-priority groups; unknowns follow known specialties', () => {
     assert.deepEqual(
         [1, 3, 6, 2, 4, 5, 7, 999].map(specialtyGroup),
-        [0, 0, 0, 1, 1, 2, 2, 3],
+        [0, 0, 0, 1, 1, 2, 2, 3]
     );
 });
 test('both allocators prioritize all damage specialties, then Stun/Support, then Defense/Armorer', () => {
     for (const specialties of [
         [1, 2, 5],
         [3, 4, 7],
-        [6, 2, 7],
-    ])
+        [6, 2, 7]
+    ]) {
         for (const roster of [undefined, { budgetMs: 1000 }]) {
             const request = { ...fixture(specialties), roster };
             const result = allocate(request);
             assert.equal(result.complete, true);
-            assert.equal(result.assignments[1][0], '3:1'); // Best disc goes to group 1.
-            assert.equal(result.assignments[2][0], '2:1'); // Next best to group 2.
+            // Best disc goes to group 1.
+            assert.equal(result.assignments[1][0], '3:1');
+            // Next best to group 2.
+            assert.equal(result.assignments[2][0], '2:1');
             assert.equal(result.assignments[3][0], '1:1');
             assert.deepEqual(
-                result.global.specialtyGroups.map((g) => g.group),
-                [1, 2, 3],
+                result.global.specialtyGroups.map(g => g.group),
+                [1, 2, 3]
             );
             assert.equal(
                 new Set(Object.values(result.assignments).flat()).size,
-                18,
+                18
             );
-            for (const a of request.snapshot.agents)
+            for (const a of request.snapshot.agents) {
                 assert.equal(
                     evaluate(
                         a,
                         loadout(a, result.assignments[a.id], request.snapshot),
-                        request.settings.profiles[a.id],
+                        request.settings.profiles[a.id]
                     ).valid,
-                    true,
+                    true
                 );
+            }
             const reversed = allocate({ ...request, order: [3, 2, 1] });
             assert.deepEqual(reversed.assignments, result.assignments);
         }
+    }
 });
 test('Stun and Support remain balanced equally regardless of which specialty owns a disc', () => {
     for (const roster of [undefined, { budgetMs: 1000 }]) {
@@ -110,8 +114,8 @@ test('Stun and Support remain balanced equally regardless of which specialty own
         assert.deepEqual(a.assignments, b.assignments);
         assert.equal(a.assignments[3][0], '1:1');
         assert.deepEqual(
-            a.global.specialtyGroups.map((g) => g.group),
-            [2, 3],
+            a.global.specialtyGroups.map(g => g.group),
+            [2, 3]
         );
     }
 });
@@ -126,7 +130,7 @@ test('higher priority never bypasses lower-group minimum stats or locks', () => 
         request.settings.lockedAgents = [2, 3];
         assert.deepEqual(
             allocate(request).assignments[1],
-            equippedKeys(request.snapshot.agents[0]),
+            equippedKeys(request.snapshot.agents[0])
         );
     }
 });
@@ -145,7 +149,7 @@ test('within-group fairness compares normalized minimum then average, not raw to
         { id: 1, specialty: 1 },
         { id: 2, specialty: 3 },
         { id: 3, specialty: 6 },
-        { id: 4, specialty: 4 },
+        { id: 4, specialty: 4 }
     ];
     const references = { 1: 100, 2: 1000, 3: 10, 4: 100 };
     assert.deepEqual(
@@ -154,11 +158,11 @@ test('within-group fairness compares normalized minimum then average, not raw to
                 1: { score: 80 },
                 2: { score: 900 },
                 3: { score: 10 },
-                4: { score: 100 },
+                4: { score: 100 }
             },
             references,
-            agents,
+            agents
         ),
-        [0.8, 0.9, 1, 1],
+        [0.8, 0.9, 1, 1]
     );
 });

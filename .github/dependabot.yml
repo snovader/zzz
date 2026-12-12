@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    groups:
+      # oxfmt is released with oxlint. tsrs, which runs its type-aware rules,
+      # comes from oxc's maintainers
+      "oxc":
+        patterns:
+          - "oxfmt"
+          - "oxlint"
+          - "tsrs"
+      # snovader/tooling's configurations, which a change of formatting or of
+      # rules can need in step
+      "snovader":
+        patterns:
+          - "@snovader/*"
+
+  # The importer's Python dependencies and Ruff, in pyproject.toml and uv.lock
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "daily"

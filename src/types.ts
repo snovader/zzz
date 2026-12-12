@@ -1,3 +1,5 @@
+import type { OptimizerSettings } from './optimizer.ts';
+
 export interface Stat {
     name: string;
     type: number;
@@ -67,7 +69,7 @@ export interface DiscInventory {
 export interface Agent {
     hoyolabRating?: { grade: string; score: number | null };
     recommendations?: {
-        stats: { type: number; name: string; systemId: number | null }[];
+        stats: Array<{ type: number; name: string; systemId: number | null }>;
         rolls: number | null;
         upgrades: number | null;
     };
@@ -84,17 +86,17 @@ export interface Agent {
     rank: number;
     properties: Stat[];
     discs: Disc[];
-    skills: {
+    skills: Array<{
         type: number;
         level: number;
-        items: { title: string; text: string }[];
-    }[];
-    ranks: {
+        items: Array<{ title: string; text: string }>;
+    }>;
+    ranks: Array<{
         name: string;
         desc: string;
         position: number;
         unlocked: boolean;
-    }[];
+    }>;
     potential?: { current: number };
     w_engine: null | {
         name: string;
@@ -108,13 +110,19 @@ export interface Agent {
         effect_description: string;
     };
 }
+/** A correction of a disc; a null replacement deletes it */
+export interface DiscEdit {
+    key: string;
+    original: Disc;
+    replacement: Disc | null;
+}
 export interface Snapshot {
     discEdits?: {
         version: 1;
         updatedAt: string;
-        items: { key: string; original: Disc; replacement: Disc | null }[];
+        items: DiscEdit[];
     };
-    optimizer?: import('./optimizer.ts').OptimizerSettings;
+    optimizer?: OptimizerSettings;
     discInventory?: DiscInventory;
     uid: string;
     completedAt: string;
@@ -166,11 +174,11 @@ export interface AndroidScanItem {
         reviewRequired: boolean;
         decision: string | null;
         existingCandidates: string[];
-        equippedCandidates: {
+        equippedCandidates: Array<{
             agentId: number;
             agentName: string;
             slot: number;
-        }[];
+        }>;
     };
 }
 export interface AndroidScanSession {

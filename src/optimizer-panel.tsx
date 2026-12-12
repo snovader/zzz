@@ -1,7 +1,7 @@
+import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { CapControls } from './CapControls.tsx';
+import { CapControls } from './cap-controls.tsx';
 import { clean, inventoryDiscs, statName } from './data.ts';
-import type { OptimizerSettings, Profile } from './optimizer.ts';
 import {
     blankRule,
     candidates,
@@ -16,20 +16,22 @@ import {
     metrics,
     presentKeys,
     setCounts,
+    type OptimizerSettings,
+    type Profile
 } from './optimizer.ts';
 import {
     loadPreferences,
     savedMessage,
-    savePreferences,
+    savePreferences
 } from './preferences.ts';
-import { QuickOptimize } from './QuickOptimize.tsx';
-import { RatingControls } from './RatingPanel.tsx';
-import { RosterOptimize } from './RosterOptimize.tsx';
+import { QuickOptimize } from './quick-optimize.tsx';
+import { RatingControls } from './rating-panel.tsx';
 import { recommendedProfile } from './recommendations.ts';
-import { SearchPanel } from './SearchPanel.tsx';
+import { RosterOptimize } from './roster-optimize.tsx';
+import { SearchPanel } from './search-panel.tsx';
 import type { Agent, Snapshot } from './types.ts';
 
-const format = (value: number | null, percent = false) =>
+const format = (value: number | null, percent = false): string =>
     value === null
         ? 'Unavailable'
         : `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${percent ? '%' : ''}`;
@@ -37,30 +39,31 @@ export function Optimizer({
     snapshot,
     importing,
     onSave,
-    onDirty,
+    onDirty
 }: {
     snapshot: Snapshot;
     importing: boolean;
     onSave: () => Promise<void>;
     /** Told whether preferences have unsaved changes. */
     onDirty?: (dirty: boolean) => void;
-}) {
+}): JSX.Element {
     const [advanced, setAdvanced] = useState(false);
     const [roster, setRoster] = useState(false);
     const [simpleSelection, setSimpleSelection] = useState<
         number[] | undefined
     >(undefined);
     const [agentId, setAgentId] = useState(
-        snapshot.agents.find((a) => a.discs.length === 6)?.id ??
-            snapshot.agents[0]?.id,
+        snapshot.agents.find(a => a.discs.length === 6)?.id ??
+            snapshot.agents[0]?.id
     );
-    const agent =
-        snapshot.agents.find((a) => a.id === agentId) ?? snapshot.agents[0];
+    // Undefined while the snapshot has no agents
+    const shown =
+        snapshot.agents.find(a => a.id === agentId) ?? snapshot.agents.at(0);
     const [settings, setSettings] = useState<OptimizerSettings>(
-        snapshot.optimizer ?? emptySettings(),
+        snapshot.optimizer ?? emptySettings()
     );
     const [trialKeys, setKeys] = useState(
-        agent ? equippedKeys(agent, snapshot) : [],
+        shown ? equippedKeys(shown, snapshot) : []
     );
     const [slot, setSlot] = useState(4);
     const [dirty, setDirty] = useState(false);
@@ -71,6 +74,7 @@ export function Optimizer({
     useEffect(() => {
         onDirty?.(dirty);
         return () => onDirty?.(false);
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- reports only when `dirty` changes: a caller's inline `onDirty` would otherwise re-run this on every render
     }, [dirty]);
     useEffect(() => {
         let active = true;
@@ -78,34 +82,46 @@ export function Optimizer({
         setDirty(false);
         setBaseHash('');
         loadPreferences(snapshot)
-            .then((saved) => {
+            .then(saved => {
                 if (active && saved) {
                     setBaseHash(saved.version);
                     setSettings(saved.settings);
                 }
+                return saved;
             })
-            .catch((e) => active && setError(e.message));
+            .catch((e: unknown) => {
+                if (active) {
+                    setError((e as Error).message);
+                }
+            });
         return () => {
             active = false;
         };
     }, [snapshot]);
-    if (!agent)
+    if (!shown) {
         return (
-            <div class='empty-state'>
+            <div class="empty-state">
                 Import an Agent before comparing builds.
             </div>
         );
-    if (!baseHash)
+    }
+    const agent = shown;
+    if (!baseHash) {
         return (
-            <div class='loading'>
+            <div class="loading">
                 {error || 'Loading optimization preferences…'}
                 {error && (
-                    <button type='button' class='text-button' onClick={onSave}>
+                    <button
+                        type="button"
+                        class="text-button"
+                        onClick={() => void onSave()}
+                    >
                         Retry
                     </button>
                 )}
             </div>
         );
+    }
     const entries = inventoryDiscs(snapshot);
     const profile = recommendedProfile(agent, settings.profiles[agent.id]);
     const keys = presentKeys(trialKeys, snapshot);
@@ -115,17 +131,18 @@ export function Optimizer({
     const options = candidates(snapshot, agent, keys, slot, profile, settings);
     const sets = [
         ...new Map(
-            entries.map((e) => [e.disc.set_effect.id, e.disc.set_effect]),
-        ).values(),
+            entries.map(e => [e.disc.set_effect.id, e.disc.set_effect])
+        ).values()
     ].sort((a, b) => a.name.localeCompare(b.name));
     const donorSlots = new Map<Agent, number[]>();
     keys.forEach((key, index) => {
-        const wearer = entries.find((e) => e.key === key)?.wearer;
-        if (wearer && wearer.id !== agent.id)
+        const wearer = entries.find(e => e.key === key)?.wearer;
+        if (wearer && wearer.id !== agent.id) {
             donorSlots.set(wearer, [
                 ...(donorSlots.get(wearer) ?? []),
-                index + 1,
+                index + 1
             ]);
+        }
     });
     const donors = [...donorSlots];
     const stale =
@@ -133,41 +150,43 @@ export function Optimizer({
         settings.discSnapshot !== epoch(snapshot);
     const changed =
         JSON.stringify(keys) !== JSON.stringify(equippedKeys(agent, snapshot));
-    function update(next: OptimizerSettings) {
+    function update(next: OptimizerSettings): void {
         setSettings(next);
         setDirty(true);
         setMessage('');
         setError('');
     }
-    function updateProfile(next: Profile) {
+    function updateProfile(next: Profile): void {
         update({
             ...settings,
-            profiles: { ...settings.profiles, [agent.id]: next },
+            profiles: { ...settings.profiles, [agent.id]: next }
         });
     }
-    function lockAgent(id: number) {
+    function lockAgent(id: number): void {
         const next = {
             ...settings,
             lockedAgents: settings.lockedAgents.includes(id)
-                ? settings.lockedAgents.filter((x) => x !== id)
-                : [...settings.lockedAgents, id],
+                ? settings.lockedAgents.filter(x => x !== id)
+                : [...settings.lockedAgents, id]
         };
         update(next);
         setKeys(equippedKeys(agent, snapshot));
     }
-    function lockDisc(key: string) {
+    function lockDisc(key: string): void {
         const existing = stale ? [] : settings.lockedDiscs;
         update({
             ...settings,
             discSnapshot: epoch(snapshot),
             lockedDiscs: existing.includes(key)
-                ? existing.filter((k) => k !== key)
-                : [...existing, key],
+                ? existing.filter(k => k !== key)
+                : [...existing, key]
         });
         setKeys(equippedKeys(agent, snapshot));
     }
-    async function save() {
-        if (!baseHash || saving) return;
+    async function save(): Promise<void> {
+        if (!baseHash || saving) {
+            return;
+        }
         setSaving(true);
         setError('');
         setMessage('');
@@ -186,10 +205,10 @@ export function Optimizer({
         }
     }
     return (
-        <div class='optimizer'>
-            <div class='optimizer-intro'>
+        <div class="optimizer">
+            <div class="optimizer-intro">
                 <div>
-                    <span class='eyebrow'>YOUR SHARED DISC COLLECTION</span>
+                    <span class="eyebrow">YOUR SHARED DISC COLLECTION</span>
                     <h2>
                         {advanced
                             ? 'Advanced comparison'
@@ -203,8 +222,8 @@ export function Optimizer({
                 <div>
                     {!advanced && (
                         <button
-                            type='button'
-                            class='secondary'
+                            type="button"
+                            class="secondary"
                             onClick={() => setRoster(!roster)}
                         >
                             {roster
@@ -213,21 +232,21 @@ export function Optimizer({
                         </button>
                     )}
                     <button
-                        type='button'
-                        class='secondary'
+                        type="button"
+                        class="secondary"
                         onClick={() => setAdvanced(!advanced)}
                     >
                         {advanced ? 'Back to simple optimization' : 'Advanced'}
                     </button>
                     <button
-                        type='button'
-                        class='primary'
+                        type="button"
+                        class="primary"
                         disabled={!dirty || saving || importing || !baseHash}
-                        onClick={save}
+                        onClick={() => void save()}
                     >
                         {saving ? 'Saving…' : 'Save preferences'}
                     </button>
-                    <p class='muted'>
+                    <p class="muted">
                         {dirty
                             ? 'Unsaved preferences'
                             : 'Preferences saved with build snapshots'}
@@ -235,15 +254,19 @@ export function Optimizer({
                 </div>
             </div>
             {error && (
-                <p role='alert' class='notice error'>
+                <p role="alert" class="notice error">
                     {error}{' '}
-                    <button type='button' class='text-button' onClick={onSave}>
+                    <button
+                        type="button"
+                        class="text-button"
+                        onClick={() => void onSave()}
+                    >
                         Reload saved preferences
                     </button>
                 </p>
             )}
             {message && (
-                <p role='status' class='notice'>
+                <p role="status" class="notice">
                     {message}
                 </p>
             )}
@@ -258,11 +281,9 @@ export function Optimizer({
                             setKeys(
                                 nextKeys ??
                                     equippedKeys(
-                                        snapshot.agents.find(
-                                            (a) => a.id === id,
-                                        )!,
-                                        snapshot,
-                                    ),
+                                        snapshot.agents.find(a => a.id === id)!,
+                                        snapshot
+                                    )
                             );
                             setAdvanced(true);
                         }}
@@ -275,17 +296,15 @@ export function Optimizer({
                     settings={settings}
                     onChange={update}
                     importing={importing}
-                    onSelection={(ids) => {
+                    onSelection={ids => {
                         setSimpleSelection(ids);
-                        if (ids.length) {
+                        if (ids.length > 0) {
                             setAgentId(ids[0]);
                             setKeys(
                                 equippedKeys(
-                                    snapshot.agents.find(
-                                        (a) => a.id === ids[0],
-                                    )!,
-                                    snapshot,
-                                ),
+                                    snapshot.agents.find(a => a.id === ids[0])!,
+                                    snapshot
+                                )
                             );
                         }
                     }}
@@ -295,11 +314,9 @@ export function Optimizer({
                             setKeys(
                                 nextKeys ??
                                     equippedKeys(
-                                        snapshot.agents.find(
-                                            (a) => a.id === id,
-                                        )!,
-                                        snapshot,
-                                    ),
+                                        snapshot.agents.find(a => a.id === id)!,
+                                        snapshot
+                                    )
                             );
                         }
                         setAdvanced(true);
@@ -307,46 +324,45 @@ export function Optimizer({
                 />
             </div>
             <div hidden={!advanced}>
-                <div class='optimizer-controls'>
+                <div class="optimizer-controls">
                     <label>
                         Agent
                         <select
-                            aria-label='Agent to optimize'
+                            aria-label="Agent to optimize"
                             value={agent.id}
-                            onChange={(e) => {
+                            onChange={e => {
                                 const next = snapshot.agents.find(
-                                    (a) =>
-                                        a.id === Number(e.currentTarget.value),
+                                    a => a.id === Number(e.currentTarget.value)
                                 )!;
                                 setAgentId(next.id);
                                 setKeys(equippedKeys(next, snapshot));
                             }}
                         >
-                            {snapshot.agents.map((a) => (
-                                <option value={a.id}>
+                            {snapshot.agents.map(a => (
+                                <option key={a.id} value={a.id}>
                                     {a.name} · Lv. {a.level}
                                 </option>
                             ))}
                         </select>
                     </label>
-                    <label class='check-line'>
+                    <label class="check-line">
                         <input
-                            type='checkbox'
+                            type="checkbox"
                             checked={settings.lockedAgents.includes(agent.id)}
                             onChange={() => lockAgent(agent.id)}
                         />
                         Protect this Agent’s equipped build
                     </label>
                     <button
-                        type='button'
-                        class='secondary'
+                        type="button"
+                        class="secondary"
                         disabled={!changed}
                         onClick={() => setKeys(equippedKeys(agent, snapshot))}
                     >
                         Reset comparison
                     </button>
                 </div>
-                <div class='optimizer-note'>
+                <div class="optimizer-note">
                     <b>Equipment-only estimates.</b> Anchored to the imported
                     stats, adding the difference in disc stats and recognized
                     2-piece bonuses. Existing Agent, W-engine and 4-piece
@@ -362,23 +378,23 @@ export function Optimizer({
                     settings={{
                         ...settings,
                         profiles: Object.fromEntries(
-                            snapshot.agents.map((a) => [
+                            snapshot.agents.map(a => [
                                 a.id,
-                                recommendedProfile(a, settings.profiles[a.id]),
-                            ]),
-                        ),
+                                recommendedProfile(a, settings.profiles[a.id])
+                            ])
+                        )
                     }}
                     agent={agent}
                     importing={importing}
                     onPreview={setKeys}
                 />
-                <div class='optimizer-grid'>
-                    <section class='optimizer-card'>
+                <div class="optimizer-grid">
+                    <section class="optimizer-card">
                         <h3>
                             Trial loadout{' '}
-                            <span class='muted'>{discs.length}/6 slots</span>
+                            <span class="muted">{discs.length}/6 slots</span>
                         </h3>
-                        <p class='muted'>
+                        <p class="muted">
                             All {entries.length} observations remain separate,
                             including identical discs. Choosing another Agent’s
                             disc leaves their slot empty in a future allocation;
@@ -386,19 +402,19 @@ export function Optimizer({
                         </p>
                         {Array.from({ length: 6 }, (_, index) => {
                             const own = entries.find(
-                                (e) =>
+                                e =>
                                     e.wearer?.id === agent.id &&
-                                    e.disc.position === index + 1,
+                                    e.disc.position === index + 1
                             );
                             const selected = entries.find(
-                                (e) => e.key === keys[index],
+                                e => e.key === keys[index]
                             );
                             const protectedSlot =
                                 settings.lockedAgents.includes(agent.id) ||
                                 (!!own && isLocked(own, settings, snapshot));
                             return (
-                                <div class='trial-slot' key={index}>
-                                    <div class='slot-number'>{index + 1}</div>
+                                <div class="trial-slot" key={index}>
+                                    <div class="slot-number">{index + 1}</div>
                                     <div>
                                         <label for={`trial-${index}`}>
                                             Slot {index + 1}
@@ -407,34 +423,37 @@ export function Optimizer({
                                             id={`trial-${index}`}
                                             value={keys[index]}
                                             disabled={protectedSlot}
-                                            onChange={(e) => {
+                                            onChange={e => {
                                                 const next = [...keys];
                                                 next[index] =
                                                     e.currentTarget.value;
                                                 setKeys(next);
                                             }}
                                         >
-                                            <option value=''>Empty slot</option>
+                                            <option value="">Empty slot</option>
                                             {entries
                                                 .filter(
-                                                    (e) =>
+                                                    e =>
                                                         e.disc.position ===
                                                             index + 1 &&
                                                         canUse(
                                                             e,
                                                             agent,
                                                             settings,
-                                                            snapshot,
-                                                        ),
+                                                            snapshot
+                                                        )
                                                 )
-                                                .map((e) => (
-                                                    <option value={e.key}>
+                                                .map(e => (
+                                                    <option
+                                                        key={e.key}
+                                                        value={e.key}
+                                                    >
                                                         {e.disc.set_effect.name}{' '}
                                                         +{e.disc.level} ·{' '}
                                                         {e.disc.main_properties
                                                             .map(
-                                                                (s) =>
-                                                                    `${statName(s)} ${s.value}`,
+                                                                s =>
+                                                                    `${statName(s)} ${s.value}`
                                                             )
                                                             .join(', ')}{' '}
                                                         ·{' '}
@@ -444,11 +463,11 @@ export function Optimizer({
                                                 ))}
                                         </select>
                                         {selected && (
-                                            <p class='muted'>
+                                            <p class="muted">
                                                 {selected.disc.properties
                                                     .map(
-                                                        (s) =>
-                                                            `${statName(s)} ${s.value}`,
+                                                        s =>
+                                                            `${statName(s)} ${s.value}`
                                                     )
                                                     .join(' · ')}
                                             </p>
@@ -456,10 +475,10 @@ export function Optimizer({
                                     </div>
                                     {own && (
                                         <button
-                                            type='button'
+                                            type="button"
                                             class={`text-button ${isLocked(own, settings, snapshot) ? 'locked' : ''}`}
                                             disabled={settings.lockedAgents.includes(
-                                                agent.id,
+                                                agent.id
                                             )}
                                             aria-label={`${isLocked(own, settings, snapshot) ? 'Unlock' : 'Lock'} equipped slot ${index + 1}`}
                                             onClick={() =>
@@ -474,19 +493,19 @@ export function Optimizer({
                                 </div>
                             );
                         })}
-                        <p class='optimizer-note'>
+                        <p class="optimizer-note">
                             Comparison only. No equipment or saved assignments
                             are changed.
                         </p>
                         {donors.length > 0 && (
-                            <div class='donor-list'>
+                            <div class="donor-list">
                                 <h4>Agents contributing discs</h4>
                                 {donors.map(([d, slots]) => (
-                                    <p>
+                                    <p key={d.id}>
                                         {d.name}: slots {slots.join(', ')}{' '}
                                         <button
-                                            type='button'
-                                            class='text-button'
+                                            type="button"
+                                            class="text-button"
                                             onClick={() => lockAgent(d.id)}
                                         >
                                             Protect {d.name}
@@ -500,24 +519,24 @@ export function Optimizer({
                             {Object.entries(setCounts(discs)).map(
                                 ([id, count]) => {
                                     const set = sets.find(
-                                        (s) => s.id === Number(id),
+                                        s => s.id === Number(id)
                                     )!;
                                     return (
-                                        <p>
+                                        <p key={id}>
                                             <b>
                                                 {set.name} · {count} pieces
                                             </b>
                                             <br />
                                             {count >= 2
                                                 ? clean(
-                                                      set.two_piece_description,
+                                                      set.two_piece_description
                                                   )
                                                 : '2-piece bonus inactive'}
                                             {count >= 4 && (
                                                 <>
                                                     <br />
                                                     {clean(
-                                                        set.four_piece_description,
+                                                        set.four_piece_description
                                                     )}{' '}
                                                     <em>
                                                         (effect held constant)
@@ -526,13 +545,13 @@ export function Optimizer({
                                             )}
                                         </p>
                                     );
-                                },
+                                }
                             )}
                         </details>
                     </section>
-                    <section class='optimizer-card'>
+                    <section class="optimizer-card">
                         <h3>Stat comparison</h3>
-                        <div class='score-summary'>
+                        <div class="score-summary">
                             <div>
                                 <span>Imported score</span>
                                 <b>{format(current.score)}</b>
@@ -542,8 +561,8 @@ export function Optimizer({
                                 <b>{format(trial.score)}</b>
                             </div>
                         </div>
-                        <div class='optimizer-table-wrap'>
-                            <table class='optimizer-table'>
+                        <div class="optimizer-table-wrap">
+                            <table class="optimizer-table">
                                 <thead>
                                     <tr>
                                         <th>Stat</th>
@@ -555,12 +574,12 @@ export function Optimizer({
                                 <tbody>
                                     {trial.projection.rows
                                         .filter(
-                                            (r) =>
+                                            r =>
                                                 r.current !== null ||
-                                                r.delta !== 0,
+                                                r.delta !== 0
                                         )
-                                        .map((r) => (
-                                            <tr>
+                                        .map(r => (
+                                            <tr key={r.name}>
                                                 <th>
                                                     {r.name}
                                                     {r.reason && (
@@ -572,13 +591,13 @@ export function Optimizer({
                                                 <td>
                                                     {format(
                                                         r.current,
-                                                        r.percent,
+                                                        r.percent
                                                     )}
                                                 </td>
                                                 <td>
                                                     {format(
                                                         r.projected,
-                                                        r.percent,
+                                                        r.percent
                                                     )}
                                                 </td>
                                                 <td
@@ -600,21 +619,23 @@ export function Optimizer({
                                 </tbody>
                             </table>
                         </div>
-                        {trial.projection.warnings.map((w) => (
-                            <p class='optimizer-warning'>{w}</p>
+                        {trial.projection.warnings.map(w => (
+                            <p key={w} class="optimizer-warning">
+                                {w}
+                            </p>
                         ))}
                         {trial.violations.length > 0 && (
-                            <div class='optimizer-warning'>
+                            <div class="optimizer-warning">
                                 <b>Targets not met</b>
                                 <ul>
-                                    {trial.violations.map((v) => (
-                                        <li>{v}</li>
+                                    {trial.violations.map(v => (
+                                        <li key={v}>{v}</li>
                                     ))}
                                 </ul>
                             </div>
                         )}
                         {trial.score === null && !trial.projection.blocked && (
-                            <p class='muted'>
+                            <p class="muted">
                                 Set a positive stat weight below to enable
                                 ranking. Required stats must have a supported
                                 projection.
@@ -622,11 +643,11 @@ export function Optimizer({
                         )}
                     </section>
                 </div>
-                <section class='optimizer-card'>
-                    <div class='optimizer-section-heading'>
+                <section class="optimizer-card">
+                    <div class="optimizer-section-heading">
                         <div>
                             <h3>One-slot candidates</h3>
-                            <p class='muted'>
+                            <p class="muted">
                                 Top 10 valid replacements for one slot in the
                                 current trial. This is not a six-slot or global
                                 search.
@@ -635,23 +656,26 @@ export function Optimizer({
                         <label>
                             Compare slot
                             <select
-                                aria-label='Candidate slot'
+                                aria-label="Candidate slot"
                                 value={slot}
-                                onChange={(e) =>
+                                onChange={e =>
                                     setSlot(Number(e.currentTarget.value))
                                 }
                             >
-                                {[1, 2, 3, 4, 5, 6].map((i) => (
-                                    <option value={i}>{i}</option>
+                                {[1, 2, 3, 4, 5, 6].map(i => (
+                                    <option key={i} value={i}>
+                                        {i}
+                                    </option>
                                 ))}
                             </select>
                         </label>
                     </div>
-                    {options.length ? (
-                        <div class='candidate-list'>
+                    {options.length > 0 ? (
+                        <div class="candidate-list">
                             {options.map(({ entry, keys: next, result }) => (
                                 <button
-                                    type='button'
+                                    key={entry.key}
+                                    type="button"
                                     class={
                                         keys[slot - 1] === entry.key
                                             ? 'selected'
@@ -667,8 +691,8 @@ export function Optimizer({
                                             · Slot {slot} ·{' '}
                                             {entry.disc.main_properties
                                                 .map(
-                                                    (s) =>
-                                                        `${statName(s)} ${s.value}`,
+                                                    s =>
+                                                        `${statName(s)} ${s.value}`
                                                 )
                                                 .join(', ')}
                                         </small>
@@ -678,16 +702,16 @@ export function Optimizer({
                             ))}
                         </div>
                     ) : (
-                        <p class='empty-state'>
+                        <p class="empty-state">
                             No scored candidates. Set stat weights and review
                             set requirements, targets, locks, or unsupported
                             effects.
                         </p>
                     )}
                 </section>
-                <section class='optimizer-card'>
+                <section class="optimizer-card">
                     <h3>{agent.name}’s build preferences</h3>
-                    <p class='muted'>
+                    <p class="muted">
                         Weights are your preferences. Supported effect caps use
                         the imported skill values and the assumptions below.
                         Targets refer to the equipment estimate; combat damage
@@ -703,9 +727,9 @@ export function Optimizer({
                         profile={profile}
                         onChange={updateProfile}
                     />
-                    <div class='profile-selects'>
-                        {(['fourSet', 'twoSet'] as const).map((field) => (
-                            <label>
+                    <div class="profile-selects">
+                        {(['fourSet', 'twoSet'] as const).map(field => (
+                            <label key={field}>
                                 {field === 'fourSet'
                                     ? 'Required 4-piece'
                                     : 'Required 2-piece'}
@@ -716,70 +740,73 @@ export function Optimizer({
                                             : 'Required 2-piece set'
                                     }
                                     value={profile[field]}
-                                    onChange={(e) =>
+                                    onChange={e =>
                                         updateProfile({
                                             ...profile,
-                                            [field]: e.currentTarget.value,
+                                            [field]: e.currentTarget.value
                                         })
                                     }
                                 >
-                                    <option value=''>No requirement</option>
-                                    {sets.map((s) => (
-                                        <option value={s.id}>{s.name}</option>
+                                    <option value="">No requirement</option>
+                                    {sets.map(s => (
+                                        <option key={s.id} value={s.id}>
+                                            {s.name}
+                                        </option>
                                     ))}
                                 </select>
                             </label>
                         ))}
-                        {[4, 5, 6].map((i) => (
-                            <label>
+                        {[4, 5, 6].map(i => (
+                            <label key={i}>
                                 Slot {i} main stat
                                 <select
                                     aria-label={`Preferred slot ${i} main stat`}
                                     value={profile.mains[i] ?? ''}
-                                    onChange={(e) =>
+                                    onChange={e =>
                                         updateProfile({
                                             ...profile,
                                             mains: {
                                                 ...profile.mains,
-                                                [i]: e.currentTarget.value,
-                                            },
+                                                [i]: e.currentTarget.value
+                                            }
                                         })
                                     }
                                 >
-                                    <option value=''>Any main stat</option>
+                                    <option value="">Any main stat</option>
                                     {[
                                         ...new Map(
                                             entries
                                                 .filter(
-                                                    (e) =>
-                                                        e.disc.position === i,
+                                                    e => e.disc.position === i
                                                 )
-                                                .flatMap((e) =>
+                                                .flatMap(e =>
                                                     e.disc.main_properties.map(
-                                                        (p) =>
+                                                        p =>
                                                             [
                                                                 p.type,
-                                                                statName(p),
-                                                            ] as const,
-                                                    ),
-                                                ),
-                                        ).entries(),
+                                                                statName(p)
+                                                            ] as const
+                                                    )
+                                                )
+                                        ).entries()
                                     ].map(([id, name]) => (
-                                        <option value={id}>{name}</option>
+                                        <option key={id} value={id}>
+                                            {name}
+                                        </option>
                                     ))}
                                 </select>
                             </label>
                         ))}
                     </div>
-                    <p class='muted'>
+                    <p class="muted">
                         Weight = points per stat unit (1% = 1 unit). A soft cap
                         reduces the weight above your target; “After cap” is the
                         fraction retained, from 0 to 1. CRIT chance scoring
                         stops at 100%; Dialyn’s supported Impact conversion can
                         extend the scoring threshold at lower Core levels.
                     </p>
-                    <div class='optimizer-table-wrap'>
-                        <table class='optimizer-table preference-table'>
+                    <div class="optimizer-table-wrap">
+                        <table class="optimizer-table preference-table">
                             <thead>
                                 <tr>
                                     <th>Stat</th>
@@ -794,26 +821,26 @@ export function Optimizer({
                                     const rule =
                                         profile.rules[id] ?? blankRule();
                                     return (
-                                        <tr>
+                                        <tr key={id}>
                                             <th>{name}</th>
                                             {(
                                                 [
                                                     'weight',
                                                     'minimum',
                                                     'cap',
-                                                    'afterCap',
+                                                    'afterCap'
                                                 ] as const
-                                            ).map((field) => (
-                                                <td>
+                                            ).map(field => (
+                                                <td key={field}>
                                                     <input
-                                                        type='number'
-                                                        min='0'
+                                                        type="number"
+                                                        min="0"
                                                         max={
                                                             field === 'afterCap'
                                                                 ? 1
                                                                 : 1000000
                                                         }
-                                                        step='any'
+                                                        step="any"
                                                         aria-label={`${name} ${field}`}
                                                         placeholder={
                                                             field ===
@@ -825,7 +852,7 @@ export function Optimizer({
                                                         value={
                                                             rule[field] ?? ''
                                                         }
-                                                        onInput={(e) => {
+                                                        onInput={e => {
                                                             const value =
                                                                 e.currentTarget
                                                                     .value;
@@ -844,10 +871,10 @@ export function Optimizer({
                                                                                   ? 1
                                                                                   : 1000000,
                                                                               Number(
-                                                                                  value,
+                                                                                  value
                                                                               ) ||
-                                                                                  0,
-                                                                          ),
+                                                                                  0
+                                                                          )
                                                                       );
                                                             updateProfile({
                                                                 ...profile,
@@ -856,9 +883,9 @@ export function Optimizer({
                                                                     [id]: {
                                                                         ...rule,
                                                                         [field]:
-                                                                            numeric,
-                                                                    },
-                                                                },
+                                                                            numeric
+                                                                    }
+                                                                }
                                                             });
                                                         }}
                                                     />
@@ -871,30 +898,30 @@ export function Optimizer({
                         </table>
                     </div>
                 </section>
-                <section class='optimizer-card'>
+                <section class="optimizer-card">
                     <h3>Protected equipment</h3>
-                    <p class='muted'>
+                    <p class="muted">
                         Protecting an Agent fixes their current loadout and
                         removes their discs from other Agents’ candidates.
                         Changing a lock resets the trial comparison.
                     </p>
                     {stale && (
-                        <p class='optimizer-warning'>
+                        <p class="optimizer-warning">
                             {settings.lockedDiscs.length} disc locks belong to
                             an older import and are ignored. Agent protections
                             remain active. Review individual disc locks for this
                             snapshot.
                         </p>
                     )}
-                    <div class='agent-locks'>
+                    <div class="agent-locks">
                         {snapshot.agents
-                            .filter((a) => a.discs.length > 0)
-                            .map((a) => (
-                                <label class='check-line'>
+                            .filter(a => a.discs.length > 0)
+                            .map(a => (
+                                <label key={a.id} class="check-line">
                                     <input
-                                        type='checkbox'
+                                        type="checkbox"
                                         checked={settings.lockedAgents.includes(
-                                            a.id,
+                                            a.id
                                         )}
                                         onChange={() => lockAgent(a.id)}
                                     />
@@ -902,7 +929,7 @@ export function Optimizer({
                                 </label>
                             ))}
                     </div>
-                    <p class='muted'>
+                    <p class="muted">
                         Individual locks:{' '}
                         {stale ? 0 : settings.lockedDiscs.length}. Select an
                         Agent and use Lock beside their equipped slots.

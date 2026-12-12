@@ -5,7 +5,7 @@ import {
     defaultProfile,
     emptySettings,
     epoch,
-    evaluate,
+    evaluate
 } from '../src/optimizer.ts';
 import { allocate, searchAgent } from '../src/search.ts';
 
@@ -14,9 +14,9 @@ function fixture() {
         id: 10,
         name: 'Set A',
         two_piece_description: 'ATK +10%',
-        four_piece_description: 'Held constant',
+        four_piece_description: 'Held constant'
     };
-    const make = (id) => ({
+    const make = id => ({
         id,
         name: `Agent ${id}`,
         properties: [{ type: 2, value: '1000', final: '2000' }],
@@ -27,15 +27,15 @@ function fixture() {
             level: 15,
             main_properties: [{ type: 12103, name: 'ATK', value: '0' }],
             properties: [
-                { type: 12103, name: 'ATK', value: String(id === 2 ? 20 : 0) },
+                { type: 12103, name: 'ATK', value: String(id === 2 ? 20 : 0) }
             ],
-            set_effect: set,
-        })),
+            set_effect: set
+        }))
     });
     const snapshot = {
         uid: '123',
         completedAt: 'test',
-        agents: [make(1), make(2)],
+        agents: [make(1), make(2)]
     };
     const settings = emptySettings();
     for (const a of snapshot.agents) {
@@ -47,22 +47,26 @@ function fixture() {
 }
 
 test('exhaustive six-slot search matches an independent Cartesian oracle', () => {
-    const { snapshot, settings } = fixture(),
-        a = snapshot.agents[0],
-        pool = equippedDiscs(snapshot.agents),
-        p = settings.profiles[a.id];
-    p.rules[2].minimum = 2080; // Requires several simultaneous swaps; one-slot ranking cannot find it.
+    const { snapshot, settings } = fixture();
+    const a = snapshot.agents[0];
+    const pool = equippedDiscs(snapshot.agents);
+    const p = settings.profiles[a.id];
+    // Requires several simultaneous swaps; one-slot ranking cannot find it.
+    p.rules[2].minimum = 2080;
     p.rules[2].cap = 2100;
     p.rules[2].afterCap = 0.1;
     const scores = [];
     function visit(ds = []) {
         if (ds.length === 6) {
             const r = evaluate(a, ds, p);
-            if (r.valid && r.score !== null) scores.push(r.score);
+            if (r.valid && r.score !== null) {
+                scores.push(r.score);
+            }
             return;
         }
-        for (const e of pool.filter((e) => e.disc.position === ds.length + 1))
+        for (const e of pool.filter(e => e.disc.position === ds.length + 1)) {
             visit([...ds, e.disc]);
+        }
     }
     visit();
     const r = searchAgent(snapshot, a, p, settings, pool);
@@ -78,7 +82,7 @@ test('priority allocation never assigns an observation twice, and order changes 
         settings,
         order: [1, 2],
         allowDonors: false,
-        mode: 'priority',
+        mode: 'priority'
     };
     const r = allocate(request);
     assert.equal(r.complete, true);
@@ -88,7 +92,7 @@ test('priority allocation never assigns an observation twice, and order changes 
         '2:3',
         '2:4',
         '2:5',
-        '2:6',
+        '2:6'
     ]);
     const keys = Object.values(r.assignments).flat().filter(Boolean);
     assert.equal(keys.length, new Set(keys).size);
@@ -104,13 +108,13 @@ test('unselected donors are opt-in and lose only their reassigned slots', () => 
             settings,
             order: [1],
             mode: 'single',
-            allowDonors: false,
+            allowDonors: false
         };
     const local = allocate(request);
     assert.equal(local.results[0].builds[0].changes, 0);
     const shared = allocate({ ...request, allowDonors: true });
     assert.equal(shared.complete, true);
-    assert.deepEqual(shared.assignments[2], Array(6).fill(''));
+    assert.deepEqual(shared.assignments[2], new Array(6).fill(''));
 });
 
 test('accepted unequipped physical discs are available without donor opt-in and stay unique', () => {
@@ -119,26 +123,26 @@ test('accepted unequipped physical discs are available without donor opt-in and 
         items: snapshot.agents[1].discs.map((disc, index) => ({
             physicalId: String(index).padStart(32, 'a'),
             disc: structuredClone(disc),
-            equipped: null,
-        })),
+            equipped: null
+        }))
     };
     const result = allocate({
         snapshot,
         settings,
         order: [1],
         allowDonors: false,
-        mode: 'single',
+        mode: 'single'
     });
     assert.equal(result.complete, true);
     assert.equal(
-        result.assignments[1].every((key) => key.startsWith('physical:')),
-        true,
+        result.assignments[1].every(key => key.startsWith('physical:')),
+        true
     );
     const assigned = Object.values(result.assignments).flat().filter(Boolean);
     assert.equal(assigned.length, new Set(assigned).size);
 });
 
-test('every allocation mode uses corrected stats and excludes deleted physical and equipped entries', (t) => {
+test('every allocation mode uses corrected stats and excludes deleted physical and equipped entries', t => {
     // Roster budgets are wall-clock deadlines; a stalled process could expire
     // them before the edited disc is searched. A frozen clock never expires.
     t.mock.method(performance, 'now', () => 0);
@@ -147,20 +151,20 @@ test('every allocation mode uses corrected stats and excludes deleted physical a
         'priority',
         'balanced',
         'weighted',
-        'specialty',
+        'specialty'
     ]) {
         for (const roster of [undefined, { budgetMs: 100 }]) {
-            if (roster && ['single', 'priority'].includes(mode)) continue;
+            if (roster && ['single', 'priority'].includes(mode)) {
+                continue;
+            }
             const { snapshot, settings } = fixture();
             const original = structuredClone(snapshot.agents[0].discs[0]);
             snapshot.discInventory = {
-                items: [
-                    { physicalId: 'extra', disc: original, equipped: null },
-                ],
+                items: [{ physicalId: 'extra', disc: original, equipped: null }]
             };
             const better = {
                 ...original,
-                properties: [{ type: 12103, name: 'ATK', value: '300' }],
+                properties: [{ type: 12103, name: 'ATK', value: '300' }]
             };
             snapshot.discEdits = {
                 items: [
@@ -168,9 +172,9 @@ test('every allocation mode uses corrected stats and excludes deleted physical a
                     {
                         key: '2:1',
                         original: snapshot.agents[1].discs[0],
-                        replacement: null,
-                    },
-                ],
+                        replacement: null
+                    }
+                ]
             };
             const request = {
                 snapshot,
@@ -178,27 +182,31 @@ test('every allocation mode uses corrected stats and excludes deleted physical a
                 order: [1],
                 allowDonors: false,
                 mode,
-                roster,
+                roster
             };
             const edited = allocate(request);
-            assert.equal(edited.complete, true, `${mode}: ${edited.errors}`);
+            assert.equal(
+                edited.complete,
+                true,
+                `${mode}: ${edited.errors.join(', ')}`
+            );
             assert.equal(edited.assignments[1][0], 'physical:extra');
             assert.equal(
                 inventoryDiscs(snapshot).find(
-                    (entry) => entry.key === 'physical:extra',
+                    entry => entry.key === 'physical:extra'
                 ).disc.properties[0].value,
-                '300',
+                '300'
             );
             snapshot.discEdits.items[0].replacement = null;
             const deleted = allocate(request);
             assert.equal(deleted.complete, true);
             assert.equal(deleted.assignments[1][0], '1:1');
             assert.ok(
-                !Object.values(deleted.assignments).flat().includes('2:1'),
+                !Object.values(deleted.assignments).flat().includes('2:1')
             );
             assert.ok(
                 edited.results[0].builds[0].score >
-                    deleted.results[0].builds[0].score,
+                    deleted.results[0].builds[0].score
             );
         }
     }
@@ -213,7 +221,7 @@ test('whole-Agent and current-snapshot individual locks constrain every search s
         settings,
         order: [1],
         mode: 'single',
-        allowDonors: true,
+        allowDonors: true
     };
     assert.equal(allocate(request).assignments[1][0], '1:1');
     settings.lockedAgents = [2];
@@ -230,7 +238,7 @@ test('a greedy dead end produces no complete or partially applied assignment map
         settings,
         order: [1, 2],
         allowDonors: false,
-        mode: 'priority',
+        mode: 'priority'
     });
     assert.equal(r.complete, false);
     assert.deepEqual(r.assignments, {});
@@ -249,7 +257,7 @@ test('bounded search reports approximation and keeps a feasible baseline', () =>
         settings,
         equippedDiscs(snapshot.agents),
         () => {},
-        { exactLimit: 1, beamWidth: 1 },
+        { exactLimit: 1, beamWidth: 1 }
     );
     assert.equal(r.exact, false);
     assert.ok(r.builds[0].score >= evaluate(a, a.discs, p).score);
@@ -263,7 +271,7 @@ test('weights and distinct selections are validated before any allocation', () =
         settings,
         order: [1, 2],
         allowDonors: false,
-        mode: 'priority',
+        mode: 'priority'
     });
     assert.equal(r.results.length, 0);
     assert.match(r.errors[0], /positive stat weight/);
@@ -273,9 +281,9 @@ test('weights and distinct selections are validated before any allocation', () =
             settings,
             order: [1, 1],
             allowDonors: false,
-            mode: 'priority',
+            mode: 'priority'
         }).complete,
-        false,
+        false
     );
 });
 
@@ -289,7 +297,7 @@ test('beam reserves separate slots for both required sets instead of filling wit
     b.discs[0].properties[0].value = '100000';
     settings.profiles[1] = {
         ...defaultProfile(a),
-        rules: settings.profiles[1].rules,
+        rules: settings.profiles[1].rules
     };
     const result = searchAgent(
         snapshot,
@@ -298,7 +306,7 @@ test('beam reserves separate slots for both required sets instead of filling wit
         settings,
         equippedDiscs(snapshot.agents),
         () => {},
-        { exactLimit: 1, beamWidth: 1 },
+        { exactLimit: 1, beamWidth: 1 }
     );
     assert.ok(result.builds[0].score > 2000);
     assert.equal(result.builds[0].keys.includes('2:1'), false);
@@ -309,25 +317,26 @@ test('beam reserves separate slots for both required sets instead of filling wit
 // observations. Enumerate all 64 ownership splits, including score constraints.
 function jointOracle(snapshot, settings, mode, weights = { 1: 1, 2: 1 }) {
     const agents = snapshot.agents;
-    const candidates = agents.map((a) => {
+    const candidates = agents.map(a => {
         const rows = [];
         for (let mask = 0; mask < 64; mask++) {
             const discs = a.discs.map(
-                (_, slot) => agents[(mask >> slot) & 1].discs[slot],
+                (_, slot) => agents[(mask >> slot) & 1].discs[slot]
             );
             const score = evaluate(a, discs, settings.profiles[a.id]);
-            if (score.valid && score.score !== null)
+            if (score.valid && score.score !== null) {
                 rows.push({ mask, score: score.score });
+            }
         }
         return rows;
     });
-    const refs = candidates.map((rows) =>
-        Math.max(...rows.map((r) => r.score)),
-    );
+    const refs = candidates.map(rows => Math.max(...rows.map(r => r.score)));
     let best = -Infinity;
-    for (const a of candidates[0])
+    for (const a of candidates[0]) {
         for (const b of candidates[1]) {
-            if ((a.mask ^ b.mask) !== 63) continue;
+            if ((a.mask ^ b.mask) !== 63) {
+                continue;
+            }
             const ratios = [a.score / refs[0], b.score / refs[1]];
             const objective =
                 mode === 'balanced'
@@ -336,6 +345,7 @@ function jointOracle(snapshot, settings, mode, weights = { 1: 1, 2: 1 }) {
                       (weights[1] + weights[2]);
             best = Math.max(best, objective);
         }
+    }
     return best;
 }
 
@@ -346,7 +356,7 @@ test('balanced global allocation matches a joint oracle and shares contested dis
         settings,
         order: [1, 2],
         allowDonors: false,
-        mode: 'balanced',
+        mode: 'balanced'
     };
     const result = allocate(request);
     assert.equal(result.complete, true);
@@ -354,18 +364,18 @@ test('balanced global allocation matches a joint oracle and shares contested dis
     assert.ok(
         Math.abs(
             result.global.objective -
-                jointOracle(snapshot, settings, 'balanced'),
-        ) < 1e-12,
+                jointOracle(snapshot, settings, 'balanced')
+        ) < 1e-12
     );
     assert.equal(
-        result.assignments[1].filter((k) => k.startsWith('2:')).length,
-        3,
+        result.assignments[1].filter(k => k.startsWith('2:')).length,
+        3
     );
     const keys = Object.values(result.assignments).flat().filter(Boolean);
     assert.equal(keys.length, new Set(keys).size);
     assert.deepEqual(
         allocate({ ...request, order: [2, 1] }).assignments,
-        result.assignments,
+        result.assignments
     );
 });
 
@@ -377,7 +387,7 @@ test('weighted global allocation uses normalized scores and editable Agent impor
         order: [1, 2],
         allowDonors: false,
         mode: 'weighted',
-        agentWeights: { 1: 10, 2: 1 },
+        agentWeights: { 1: 10, 2: 1 }
     };
     const result = allocate(request);
     assert.ok(
@@ -387,24 +397,24 @@ test('weighted global allocation uses normalized scores and editable Agent impor
                     snapshot,
                     settings,
                     'weighted',
-                    request.agentWeights,
-                ),
-        ) < 1e-12,
+                    request.agentWeights
+                )
+        ) < 1e-12
     );
     assert.equal(
-        result.assignments[1].filter((k) => k.startsWith('2:')).length,
-        6,
+        result.assignments[1].filter(k => k.startsWith('2:')).length,
+        6
     );
     settings.profiles[1].rules[2].weight = 100;
     assert.deepEqual(
         allocate(request).assignments,
         result.assignments,
-        'Changing stat score units must not change Agent importance',
+        'Changing stat score units must not change Agent importance'
     );
     const reversed = allocate({ ...request, agentWeights: { 1: 1, 2: 10 } });
     assert.equal(
-        reversed.assignments[2].filter((k) => k.startsWith('2:')).length,
-        6,
+        reversed.assignments[2].filter(k => k.startsWith('2:')).length,
+        6
     );
 });
 
@@ -420,12 +430,12 @@ test('joint search resolves a greedy dead end and respects minimums and soft cap
         assert.equal(result.complete, true);
         assert.ok(
             Math.abs(
-                result.global.objective - jointOracle(snapshot, settings, mode),
-            ) < 1e-12,
+                result.global.objective - jointOracle(snapshot, settings, mode)
+            ) < 1e-12
         );
         assert.deepEqual(
             result.assignments[2],
-            Array.from({ length: 6 }, (_, i) => `2:${i + 1}`),
+            Array.from({ length: 6 }, (_, i) => `2:${i + 1}`)
         );
     }
 });
@@ -440,7 +450,7 @@ test('global allocation protects donor and recipient locks and never exports inf
         order: [1, 2],
         mode: 'weighted',
         agentWeights: { 1: 10 },
-        allowDonors: true,
+        allowDonors: true
     };
     assert.equal(allocate(request).assignments[2][0], '2:1');
     settings.lockedAgents = [2];
@@ -462,9 +472,9 @@ test('global scoring rejects invalid importance and zero reference scores', () =
         settings,
         order: [1, 2],
         mode: 'weighted',
-        allowDonors: false,
+        allowDonors: false
     };
-    for (const value of [0, -1, NaN, Infinity, 1001]) {
+    for (const value of [0, -1, Number.NaN, Infinity, 1001]) {
         const result = allocate({ ...request, agentWeights: { 1: value } });
         assert.equal(result.complete, false);
         assert.match(result.errors[0], /importance/);
@@ -484,24 +494,24 @@ test('bounded candidate portfolios report joint approximation and keep a feasibl
         settings,
         order: [1, 2],
         mode: 'balanced',
-        allowDonors: true,
+        allowDonors: true
     };
     const result = allocate(request);
     assert.equal(result.complete, true);
     assert.equal(result.global.exact, false);
     assert.ok(
-        result.results.every((r) => r.exact),
-        'Individual searches can be exhaustive while candidate portfolios are truncated',
+        result.results.every(r => r.exact),
+        'Individual searches can be exhaustive while candidate portfolios are truncated'
     );
     const equippedMin = Math.min(
         ...result.results.map(
-            (r) =>
+            r =>
                 evaluate(
-                    snapshot.agents.find((a) => a.id === r.agentId),
-                    snapshot.agents.find((a) => a.id === r.agentId).discs,
-                    settings.profiles[r.agentId],
-                ).score / result.global.references[r.agentId],
-        ),
+                    snapshot.agents.find(a => a.id === r.agentId),
+                    snapshot.agents.find(a => a.id === r.agentId).discs,
+                    settings.profiles[r.agentId]
+                ).score / result.global.references[r.agentId]
+        )
     );
     assert.ok(result.global.objective >= equippedMin);
     const keys = Object.values(result.assignments).flat().filter(Boolean);
@@ -513,7 +523,7 @@ test('joint objectives match an oracle with heterogeneous flat and percentage co
     snapshot.agents[0].properties[0] = {
         type: 2,
         value: '1500',
-        final: '2100',
+        final: '2100'
     };
     snapshot.agents[1].properties[0] = { type: 2, value: '900', final: '2200' };
     snapshot.agents[0].discs.forEach((disc, i) => {
@@ -521,8 +531,8 @@ test('joint objectives match an oracle with heterogeneous flat and percentage co
             {
                 type: i % 2 ? 12102 : 12103,
                 name: 'ATK',
-                value: String(i % 2 ? i + 1 : 20 + i * 3),
-            },
+                value: String(i % 2 ? i + 1 : 20 + i * 3)
+            }
         ];
     });
     snapshot.agents[1].discs.forEach((disc, i) => {
@@ -530,8 +540,8 @@ test('joint objectives match an oracle with heterogeneous flat and percentage co
             {
                 type: i % 2 ? 12103 : 12102,
                 name: 'ATK',
-                value: String(i % 2 ? 20 + i * 2 : i + 1),
-            },
+                value: String(i % 2 ? 20 + i * 2 : i + 1)
+            }
         ];
     });
     settings.profiles[1].rules[2].minimum = 2020;
@@ -545,14 +555,14 @@ test('joint objectives match an oracle with heterogeneous flat and percentage co
             order: [1, 2],
             allowDonors: false,
             mode,
-            agentWeights: weights,
+            agentWeights: weights
         });
         assert.equal(r.global.exact, true);
         assert.ok(
             Math.abs(
                 r.global.objective -
-                    jointOracle(snapshot, settings, mode, weights),
-            ) < 1e-12,
+                    jointOracle(snapshot, settings, mode, weights)
+            ) < 1e-12
         );
     }
 });

@@ -13,31 +13,31 @@ test('paths map to views and back', () => {
     assert.deepEqual(parseRoute('/agents'), { view: 'agents', agent: null });
     assert.deepEqual(parseRoute('/agents/Astra-Yao'), {
         view: 'agents',
-        agent: 'astra-yao',
+        agent: 'astra-yao'
     });
     assert.deepEqual(parseRoute('/discs'), { view: 'discs', agent: null });
     assert.deepEqual(parseRoute('/optimize/'), {
         view: 'optimizer',
-        agent: null,
+        agent: null
     });
     // Unknown and malformed paths fall back to Agents rather than throwing.
     assert.deepEqual(parseRoute('/nope'), { view: 'agents', agent: null });
     assert.deepEqual(parseRoute('/agents/%E0%A4%A'), {
         view: 'agents',
-        agent: null,
+        agent: null
     });
     assert.equal(routePath('optimizer'), '/optimize');
     assert.equal(routePath('discs', { name: 'Jane' }), '/discs');
     assert.equal(
         routePath('agents', { name: 'Ye Shunguang' }),
-        '/agents/ye-shunguang',
+        '/agents/ye-shunguang'
     );
 });
 
 test('slugs and numeric IDs both find an agent', () => {
     const agents = [
         { id: 1091, name: 'Miyabi' },
-        { id: 1381, name: 'Soldier 0 - Anby' },
+        { id: 1381, name: 'Soldier 0 - Anby' }
     ];
     assert.equal(findAgent(agents, 'soldier-0-anby')?.id, 1381);
     assert.equal(findAgent(agents, '1091')?.name, 'Miyabi');

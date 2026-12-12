@@ -3,20 +3,14 @@ name = "zzz-build-importer"
 version = "0.1.0"
 description = "Local HoYoLAB equipped-build importer for the ZZZ optimizer"
 requires-python = ">=3.11"
-dependencies = [
-    "genshin>=1.7.31",
-    "pillow>=12.3.0",
-    "python-dotenv>=1.2.4",
-]
+dependencies = ["genshin>=1.7.31", "pillow>=12.3.0", "python-dotenv>=1.2.4"]
 
 [dependency-groups]
-dev = [
-    "ruff>=0.16.10",
-]
+dev = ["ruff>=0.16.10"]
 
 [tool.ruff]
 include = ["scripts/**/*.py", "tests/**/*.py"]
-# Matches the existing code: single quotes (as Biome uses for JavaScript) and ~120-column lines.
+# Matches the existing code: single quotes (as oxfmt uses for JavaScript) and ~120-column lines.
 line-length = 120
 
 [tool.ruff.format]

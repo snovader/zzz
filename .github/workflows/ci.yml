@@ -2,35 +2,105 @@ name: CI
 
 on:
   push:
-  pull_request:
+    branches:
+      - main
 
+  pull_request:
+    branches:
+      - main
+
+# Read-only, unless a job asks for more
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref || github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Check, test and build (Node ${{ matrix.node }})
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout GitHub repo
+        uses: actions/checkout@v7
+
+      # Node 26, which @snovader/oxc-config needs to load
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run format check
+        run: npm run format:check
+
+      - name: Run lint check
+        run: npm run lint:check
+
+      - name: Run type check
+        run: npm run typecheck
+
+      - name: Run Python lint check
+        run: npm run lint:py
+
+      - name: Run Python format check
+        run: npm run format:py:check
+
+  test:
+    name: Test (Node ${{ matrix.node_version }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # 22.18 is the engines minimum (type stripping on by default); 26 matches .nvmrc.
-        node: ['22.18', '26']
+        # The oldest version that `engines` names, where Node strips types by
+        # default, and the line that .nvmrc names
+        node_version: ["22.18", "26.x"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Checkout GitHub repo
+        uses: actions/checkout@v7
+
+      - name: Use Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ matrix.node_version }}
           cache: npm
-      - uses: astral-sh/setup-uv@v10
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # The check for the main branch's ruleset to require. It passes when every
+  # job passed.
+  checks:
+    name: Checks
+    needs: [verify, test]
+    # Runs after a failure too, since GitHub counts a skipped required check as
+    # passed
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

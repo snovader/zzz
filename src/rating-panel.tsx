@@ -1,37 +1,38 @@
+import type { JSX } from 'preact';
 import type { Profile } from './optimizer.ts';
 import {
     buildReadiness,
     discQuality,
     ratingWeights,
     savedSetRequirements,
-    substats,
+    substats
 } from './ratings.ts';
 import type { Agent, Disc } from './types.ts';
 
-const fmt = (n: number) =>
+const fmt = (n: number): string =>
     n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export function DiscRating({
     agent,
     disc,
-    profile,
+    profile
 }: {
     agent: Agent;
     disc: Disc;
     profile?: Profile;
-}) {
+}): JSX.Element {
     const rating = discQuality(agent, disc, profile);
     const required = profile?.mains[disc.position];
     const suggestions = profile?.guidance?.mains[disc.position];
     const mainMatches = required
-        ? disc.main_properties.some((s) => s.type === +required)
-        : !!disc.main_properties.some((s) => suggestions?.includes(s.type));
+        ? disc.main_properties.some(s => s.type === +required)
+        : disc.main_properties.some(s => suggestions?.includes(s.type));
     const { fourSet, twoSet } = savedSetRequirements(profile);
     const setRequired = fourSet || twoSet;
     const setMatches = [fourSet, twoSet].includes(String(disc.set_effect.id));
     return (
-        <details class='disc-rating'>
-            <summary title='Weighted substat rolls for this agent, relative to the best legal S-rank disc with this main stat. Click for the breakdown.'>
+        <details class="disc-rating">
+            <summary title="Weighted substat rolls for this agent, relative to the best legal S-rank disc with this main stat. Click for the breakdown.">
                 {/* A number, not a letter: S/A/B already mean disc rarity. */}
                 <span
                     class={`rating-badge grade-${rating.grade ?? (rating.score === null ? 'none' : 'developing')}`}
@@ -47,7 +48,7 @@ export function DiscRating({
                     </strong>
                 )}
             </summary>
-            <div class='rating-explanation'>
+            <div class="rating-explanation">
                 {rating.reason ? (
                     <p>{rating.reason}</p>
                 ) : (
@@ -59,7 +60,7 @@ export function DiscRating({
                             effects.
                         </p>
                         <dl>
-                            {rating.rows.map((row) => (
+                            {rating.rows.map(row => (
                                 <div key={row.type}>
                                     <dt>{row.name}</dt>
                                     <dd>
@@ -105,15 +106,15 @@ export function DiscRating({
 
 export function BuildRatings({
     agent,
-    profile,
+    profile
 }: {
     agent: Agent;
     profile?: Profile;
-}) {
+}): JSX.Element {
     const checks = buildReadiness(agent, profile);
-    const met = checks.filter((c) => c.status === 'met').length;
-    const missing = checks.filter((c) => c.status === 'missing').length;
-    const unknown = checks.filter((c) => c.status === 'unknown').length;
+    const met = checks.filter(c => c.status === 'met').length;
+    const missing = checks.filter(c => c.status === 'missing').length;
+    const unknown = checks.filter(c => c.status === 'unknown').length;
     const status = missing
         ? 'Needs attention'
         : unknown
@@ -121,17 +122,17 @@ export function BuildRatings({
           : 'Checks met';
     const weights = ratingWeights(agent, profile);
     return (
-        <section class='build-ratings' aria-label='Build ratings'>
-            <div class='rating-overview'>
+        <section class="build-ratings" aria-label="Build ratings">
+            <div class="rating-overview">
                 <div>
-                    <div class='eyebrow'>BUILD READINESS</div>
+                    <div class="eyebrow">BUILD READINESS</div>
                     <h3>{status}</h3>
                     <p>
                         {met} met · {missing} not met · {unknown} unknown
                     </p>
                 </div>
                 <div>
-                    <div class='eyebrow'>HOYOLAB EQUIPMENT GRADE</div>
+                    <div class="eyebrow">HOYOLAB EQUIPMENT GRADE</div>
                     <h3>
                         {agent.hoyolabRating?.grade ?? 'Unrated'}
                         {agent.hoyolabRating?.score != null && (
@@ -144,10 +145,10 @@ export function BuildRatings({
                     <p>Imported grade · formula not verified</p>
                 </div>
             </div>
-            <details class='readiness-details'>
+            <details class="readiness-details">
                 <summary>View readiness checks</summary>
                 <ul>
-                    {checks.map((c) => (
+                    {checks.map(c => (
                         <li key={c.label}>
                             <span class={`check-status ${c.status}`}>
                                 {c.status === 'met'
@@ -171,7 +172,7 @@ export function BuildRatings({
                     preferences.
                 </p>
             </details>
-            <details class='rating-method'>
+            <details class="rating-method">
                 <summary>How disc ratings work · version 1</summary>
                 <p>
                     {profile?.ratingWeights
@@ -180,7 +181,7 @@ export function BuildRatings({
                           ? 'Weights follow the reviewed Prydwen priority tiers. Each lower tier receives 65% of the previous tier’s credit; flat HP/ATK/DEF gets a 0.25 multiplier and PEN gets 0.5. These are app heuristics, not Prydwen damage calculations.'
                           : 'Starter weights use HoYoLAB’s recommended stat list: 1 for recommended percentage stats, AP and crit; 0.25 for recommended flat HP/ATK/DEF; 0.5 for recommended PEN; 0 for other stats. These weights are app heuristics, not HoYoLAB’s scoring formula.'}
                 </p>
-                <div class='rating-weight-chips'>
+                <div class="rating-weight-chips">
                     {substats
                         .filter(([id]) => weights[id] > 0)
                         .map(([id, name]) => (
@@ -214,15 +215,15 @@ export function BuildRatings({
 export function RatingControls({
     agent,
     profile,
-    onChange,
+    onChange
 }: {
     agent: Agent;
     profile: Profile;
     onChange: (p: Profile) => void;
-}) {
+}): JSX.Element {
     const weights = ratingWeights(agent, profile);
     return (
-        <details class='rating-controls'>
+        <details class="rating-controls">
             <summary>
                 Disc-rating weights ·{' '}
                 {profile.ratingWeights
@@ -236,18 +237,18 @@ export function RatingControls({
                 quality badges; allocation uses the stat weights below. Save
                 preferences to update agent and inventory ratings.
             </p>
-            <div class='rating-weight-inputs'>
+            <div class="rating-weight-inputs">
                 {substats.map(([id, name]) => (
                     <label key={id}>
                         {name}
                         <input
-                            type='number'
-                            min='0'
-                            max='1'
-                            step='0.05'
+                            type="number"
+                            min="0"
+                            max="1"
+                            step="0.05"
                             aria-label={`${name} disc-rating weight`}
                             value={weights[id] ?? 0}
-                            onInput={(e) =>
+                            onInput={e =>
                                 onChange({
                                     ...profile,
                                     ratingWeights: {
@@ -257,10 +258,10 @@ export function RatingControls({
                                             Math.min(
                                                 1,
                                                 Number(e.currentTarget.value) ||
-                                                    0,
-                                            ),
-                                        ),
-                                    },
+                                                    0
+                                            )
+                                        )
+                                    }
                                 })
                             }
                         />
@@ -268,8 +269,8 @@ export function RatingControls({
                 ))}
             </div>
             <button
-                type='button'
-                class='text-button'
+                type="button"
+                class="text-button"
                 disabled={!profile.ratingWeights}
                 onClick={() => {
                     const { ratingWeights: _, ...rest } = profile;
@@ -278,8 +279,8 @@ export function RatingControls({
             >
                 Reset rating weights to defaults
             </button>
-            <div class='rating-preview'>
-                {agent.discs.map((d) => {
+            <div class="rating-preview">
+                {agent.discs.map(d => {
                     const r = discQuality(agent, d, profile);
                     return (
                         <span key={d.position}>

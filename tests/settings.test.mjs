@@ -3,92 +3,95 @@
 // tests/test_optimizer_settings.py; both sides must accept and reject alike.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { InvalidSettingsError, validateSettings } from '../src/settings.ts';
+import { validateSettings, InvalidSettingsError } from '../src/settings.ts';
 
 const settings = () => ({
     version: 1,
     profiles: {
         1011: {
             rules: {
-                2: { weight: 0.01, minimum: 2000, cap: 3000, afterCap: 0.2 },
+                2: { weight: 0.01, minimum: 2000, cap: 3000, afterCap: 0.2 }
             },
             mains: { 4: '20103' },
             fourSet: '31000',
-            twoSet: '31100',
-        },
+            twoSet: '31100'
+        }
     },
     lockedAgents: [1011],
     lockedDiscs: ['1011:1'],
-    discSnapshot: '123:2026-01-01T00:00:00+00:00',
+    discSnapshot: '123:2026-01-01T00:00:00+00:00'
 });
-const invalid = (change) => {
+const invalid = change => {
     const value = settings();
     change(value);
     assert.throws(() => validateSettings(value), InvalidSettingsError);
 };
 
 test('rejects non-finite weights and unknown versions', () => {
-    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, true, '1'])
-        invalid((v) => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, true, '1']) {
+        invalid(v => {
             v.profiles['1011'].rules['2'].weight = bad;
         });
-    invalid((v) => {
+    }
+    invalid(v => {
         v.version = 2;
     });
 });
 
 test('rejects invalid slots, taper and missing fields', () => {
-    invalid((v) => {
+    invalid(v => {
         v.lockedDiscs = ['1011:7'];
     });
-    invalid((v) => {
+    invalid(v => {
         v.lockedDiscs = ['1011:1:2'];
     });
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].rules['2'].afterCap = 2;
     });
-    invalid((v) => {
+    invalid(v => {
         delete v.profiles['1011'].rules['2'].minimum;
     });
-    invalid((v) => {
+    invalid(v => {
         delete v.profiles['1011'].fourSet;
     });
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].mains = { 3: '11103' };
     });
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].rules = { 10: v.profiles['1011'].rules['2'] };
     });
 });
 
 test('identifiers accept only ASCII digits', () => {
-    for (const bad of ['١٠١١', '²', '1011\n', ''])
-        invalid((v) => {
+    for (const bad of ['١٠١١', '²', '1011\n', '']) {
+        invalid(v => {
             v.profiles[bad] = v.profiles['1011'];
             delete v.profiles['1011'];
         });
-    invalid((v) => {
+    }
+    invalid(v => {
         v.profiles['1011'].fourSet = '３';
     });
 });
 
 test('optional profile fields are checked when present', () => {
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].buildVariant = 'tank';
     });
-    for (const size of [0, 4, true, 2.5])
-        invalid((v) => {
+    for (const size of [0, 4, true, 2.5]) {
+        invalid(v => {
             v.profiles['1011'].anomalyTeamSize = size;
         });
-    invalid((v) => {
+    }
+    invalid(v => {
         v.profiles['1011'].ratingWeights = { 12101: 1 };
     });
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].ratingWeights = { 12102: 2 };
     });
-    invalid((v) => {
+    invalid(v => {
         v.profiles['1011'].effectCaps = {
-            2: { enabled: 'yes', afterCap: 0, combatBonus: null },
+            2: { enabled: 'yes', afterCap: 0, combatBonus: null }
         };
     });
 });
@@ -103,7 +106,7 @@ test('normalizes like the local API', () => {
         buildVariant: 'crit',
         anomalyTeamSize: 2,
         ratingWeights: { 12102: 0.5 },
-        effectCaps: { 2: { enabled: false, afterCap: 0, combatBonus: 300 } },
+        effectCaps: { 2: { enabled: false, afterCap: 0, combatBonus: 300 } }
     });
     assert.deepEqual(validateSettings(value), {
         version: 1,
@@ -114,8 +117,8 @@ test('normalizes like the local API', () => {
                         weight: 0.01,
                         minimum: 2000,
                         cap: 3000,
-                        afterCap: 0.2,
-                    },
+                        afterCap: 0.2
+                    }
                 },
                 mains: { 4: '20103' },
                 fourSet: '',
@@ -124,12 +127,12 @@ test('normalizes like the local API', () => {
                 anomalyTeamSize: 2,
                 ratingWeights: { 12102: 0.5 },
                 effectCaps: {
-                    2: { enabled: false, afterCap: 0, combatBonus: 300 },
-                },
-            },
+                    2: { enabled: false, afterCap: 0, combatBonus: 300 }
+                }
+            }
         },
         lockedAgents: [3, 1011],
         lockedDiscs: ['1011:1', '1011:2'],
-        discSnapshot: '123:2026-01-01T00:00:00+00:00',
+        discSnapshot: '123:2026-01-01T00:00:00+00:00'
     });
 });

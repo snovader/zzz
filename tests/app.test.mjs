@@ -24,14 +24,14 @@ test('a panel error renders a contained alert and retries on new data', () => {
     const boundary = new ErrorBoundary({
         label: 'Optimization',
         resetKey: 'before-scan',
-        children: 'panel',
+        children: 'panel'
     });
     assert.equal(boundary.render(), 'panel');
     const failed = {
         ...boundary.state,
         ...ErrorBoundary.getDerivedStateFromError(
-            new TypeError("Cannot read properties of null (reading 'agents')"),
-        ),
+            new TypeError("Cannot read properties of null (reading 'agents')")
+        )
     };
     boundary.state = failed;
     const alert = boundary.render();
@@ -42,31 +42,31 @@ test('a panel error renders a contained alert and retries on new data', () => {
     assert.equal(
         ErrorBoundary.getDerivedStateFromProps(
             { label: 'Optimization', resetKey: 'before-scan' },
-            failed,
+            failed
         ),
-        null,
+        null
     );
     // An accepted scan changes the inventory and retries the panel.
     assert.deepEqual(
         ErrorBoundary.getDerivedStateFromProps(
             { label: 'Optimization', resetKey: 'after-scan' },
-            failed,
+            failed
         ),
-        { error: null, resetKey: 'after-scan' },
+        { error: null, resetKey: 'after-scan' }
     );
 });
 
 test('Edit and Delete are both disabled during an import', () => {
-    const buttons = (props) =>
+    const buttons = props =>
         DiscActions({ onEdit() {}, onDelete() {}, ...props })
-            .props.children.filter((child) => child?.type === 'button')
-            .map((button) => [button.props.children, button.props.disabled]);
+            .props.children.filter(child => child?.type === 'button')
+            .map(button => [button.props.children, button.props.disabled]);
     assert.deepEqual(buttons({ disabled: true }), [
         ['Edit', true],
-        ['Delete', true],
+        ['Delete', true]
     ]);
     assert.deepEqual(buttons({ disabled: false }), [
         ['Edit', false],
-        ['Delete', false],
+        ['Delete', false]
     ]);
 });

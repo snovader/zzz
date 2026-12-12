@@ -1,21 +1,24 @@
-import type { Agent, Disc, Snapshot, Stat } from './types.ts';
+import type { Agent, Disc, DiscEdit, Snapshot, Stat } from './types.ts';
 
-export const statName = (s: Stat) =>
+export const statName = (s: Stat): string =>
     `${s.name}${s.value.includes('%') && ['HP', 'ATK', 'DEF'].includes(s.name) ? ' %' : ''}`;
-export const clean = (text = '') =>
-    text.replace(/<[^>]*>/g, '').replace(/\\n/g, '\n');
+export const clean = (text = ''): string =>
+    text.replaceAll(/<[^>]*>/g, '').replaceAll('\\n', '\n');
 // Compare the guide's set names exactly apart from typography, not by substring
 // or fuzzy matching. Imported item-type IDs are not the guide's set identifiers.
 // Typographic apostrophes: left/right quotes, modifier letter and fullwidth.
-export const setNameKey = (name: string) =>
+export const setNameKey = (name: string): string =>
     name
         .normalize('NFKC')
         .trim()
         .toLowerCase()
-        .replace(/[\u2018\u2019\u02bc\uff07]/g, "'")
-        .replace(/\s+/g, ' ');
+        .replaceAll(/[\u2018\u2019\u02BC\uFF07]/g, "'")
+        .replaceAll(/\s+/g, ' ');
 
-export const recommendedStatName = (s: { type: number; name: string }) =>
+export const recommendedStatName = (s: {
+    type: number;
+    name: string;
+}): string =>
     ({ 11102: 'HP %', 12102: 'ATK %', 13102: 'DEF %', 31203: 'AP' })[s.type] ??
     s.name;
 
@@ -31,12 +34,11 @@ export function recommendedTotal(agent: Agent, type: number): boolean {
         8: 312,
         9: 231,
         11: 305,
-        232: 232,
+        232: 232
     };
     return (
-        agent.recommendations?.stats.some(
-            (s) => s.systemId === systems[type],
-        ) ?? false
+        agent.recommendations?.stats.some(s => s.systemId === systems[type]) ??
+        false
     );
 }
 export interface DiscEntry {
@@ -60,51 +62,51 @@ export const emptyDiscFilters: DiscFilters = {
     slot: '',
     main: '',
     wearer: '',
-    recommendation: '',
+    recommendation: ''
 };
 export function equippedDiscs(agents: Agent[]): DiscEntry[] {
     // IDs returned by HoYoLAB are item types. Agent + slot identifies an
     // observation in the currently displayed snapshot without collapsing copies.
-    return agents.flatMap((wearer) =>
-        wearer.discs.map((disc) => ({
+    return agents.flatMap(wearer =>
+        wearer.discs.map(disc => ({
             key: `${wearer.id}:${disc.position}`,
             disc,
             wearer,
-            source: 'hoyolab-equipped' as const,
-        })),
+            source: 'hoyolab-equipped' as const
+        }))
     );
 }
 // Allocatable observations by identity; `withheld` adds scanned discs held for
 // review, as `original_discs` in scripts/disc_edits.py does.
 export function originalInventoryDiscs(
     snapshot: Snapshot,
-    withheld = false,
+    withheld = false
 ): DiscEntry[] {
     const scanned =
         snapshot.discInventory?.items
-            .filter((item) => withheld || !item.needsReview)
-            .map((item) => ({
+            .filter(item => withheld || !item.needsReview)
+            .map(item => ({
                 key: `physical:${item.physicalId}`,
                 disc: item.disc,
                 wearer: item.equipped
                     ? (snapshot.agents.find(
-                          (agent) => agent.id === item.equipped?.agentId,
+                          agent => agent.id === item.equipped?.agentId
                       ) ?? null)
                     : null,
-                source: 'android-scan' as const,
+                source: 'android-scan' as const
             })) ?? [];
     const matched = new Set(
-        snapshot.discInventory?.items.flatMap((item) =>
+        snapshot.discInventory?.items.flatMap(item =>
             item.equipped
                 ? [`${item.equipped.agentId}:${item.equipped.slot}`]
-                : [],
-        ) ?? [],
+                : []
+        ) ?? []
     );
     return [
         ...scanned,
         ...equippedDiscs(snapshot.agents).filter(
-            (entry) => !matched.has(entry.key),
-        ),
+            entry => !matched.has(entry.key)
+        )
     ];
 }
 // Observable stats and set only: scanned copies omit HoYoLAB's recommendation
@@ -112,7 +114,7 @@ export function originalInventoryDiscs(
 // `disc_fingerprint` in scripts/storage.py must use the same fields; the
 // contract tests check both against tests/fixtures/contract/.
 export function discFingerprint(disc: Disc): string {
-    const stats = (values: Stat[]) =>
+    const stats = (values: Stat[]): Array<Array<number | string>> =>
         values
             .map(({ type, value }) => [type, value])
             .sort((a, b) => Number(a[0]) - Number(b[0]));
@@ -122,37 +124,39 @@ export function discFingerprint(disc: Disc): string {
         disc.rarity,
         disc.level,
         stats(disc.main_properties),
-        stats(disc.properties ?? []),
+        stats(disc.properties ?? [])
     ]);
 }
 // A disc withheld for review keeps its correction until its own stats change,
 // so the correction applies again once the disc is reconciled. Matches
 // `active_edits` in scripts/disc_edits.py, which decides which edits are saved;
 // inventoryDiscs and deletedDiscs only look up allocatable keys.
-export function activeDiscEdits(snapshot: Snapshot) {
+export function activeDiscEdits(snapshot: Snapshot): Map<string, DiscEdit> {
     const originals = new Map(
-        originalInventoryDiscs(snapshot, true).map((entry) => [
+        originalInventoryDiscs(snapshot, true).map(entry => [
             entry.key,
-            entry.disc,
-        ]),
+            entry.disc
+        ])
     );
     return new Map(
         (snapshot.discEdits?.items ?? [])
-            .filter((edit) => {
+            .filter(edit => {
                 const original = originals.get(edit.key);
                 return (
                     original &&
                     discFingerprint(original) === discFingerprint(edit.original)
                 );
             })
-            .map((edit) => [edit.key, edit]),
+            .map(edit => [edit.key, edit])
     );
 }
 export function inventoryDiscs(snapshot: Snapshot): DiscEntry[] {
     const edits = activeDiscEdits(snapshot);
-    return originalInventoryDiscs(snapshot).flatMap((entry) => {
+    return originalInventoryDiscs(snapshot).flatMap(entry => {
         const edit = edits.get(entry.key);
-        if (!edit) return [entry];
+        if (!edit) {
+            return [entry];
+        }
         return edit.replacement
             ? [{ ...entry, disc: edit.replacement, edited: true }]
             : [];
@@ -164,25 +168,27 @@ export function inventoryDiscs(snapshot: Snapshot): DiscEntry[] {
 export function inventoryVersion(snapshot: Snapshot): string {
     const text = inventoryDiscs(snapshot)
         .map(
-            (entry) =>
-                `${entry.key}@${entry.wearer?.id ?? ''}=${discFingerprint(entry.disc)}`,
+            entry =>
+                `${entry.key}@${entry.wearer?.id ?? ''}=${discFingerprint(entry.disc)}`
         )
         .join('\n');
-    let hash = 0x811c9dc5; // FNV-1a
-    for (let i = 0; i < text.length; i++)
+    // FNV-1a
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
         hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    }
     return `${snapshot.uid}:${snapshot.completedAt}:${(hash >>> 0).toString(36)}`;
 }
 export function deletedDiscs(snapshot: Snapshot): DiscEntry[] {
     const edits = activeDiscEdits(snapshot);
     return originalInventoryDiscs(snapshot).filter(
-        (entry) => edits.get(entry.key)?.replacement === null,
+        entry => edits.get(entry.key)?.replacement === null
     );
 }
 export function filterDiscs(
     entries: DiscEntry[],
     filters: DiscFilters,
-    recommendedKeys: ReadonlySet<string> = new Set(),
+    recommendedKeys = new Set<string>()
 ): DiscEntry[] {
     const query = filters.query.trim().toLowerCase();
     return entries.filter(
@@ -200,12 +206,12 @@ export function filterDiscs(
             (!filters.slot || disc.position === Number(filters.slot)) &&
             (!filters.main ||
                 disc.main_properties.some(
-                    (s) => s.type === Number(filters.main),
+                    s => s.type === Number(filters.main)
                 )) &&
             (!filters.wearer ||
                 (filters.wearer === 'unequipped'
                     ? wearer === null
-                    : wearer?.id === Number(filters.wearer))),
+                    : wearer?.id === Number(filters.wearer)))
     );
 }
 
@@ -215,6 +221,6 @@ export function sortDiscs(entries: DiscEntry[]): DiscEntry[] {
             a.disc.set_effect.name.localeCompare(b.disc.set_effect.name) ||
             a.disc.position - b.disc.position ||
             b.disc.level - a.disc.level ||
-            a.key.localeCompare(b.key),
+            a.key.localeCompare(b.key)
     );
 }
