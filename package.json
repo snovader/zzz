@@ -22,18 +22,18 @@
         "format:py:check": "uv run --locked ruff format --check"
     },
     "dependencies": {
-        "preact": "^11.0.0"
+        "preact": "^11.3.0"
     },
     "devDependencies": {
         "@preact/preset-vite": "^2.10.6",
         "@snovader/oxc-config": "^0.5.0",
         "@snovader/tsconfig": "^0.1.0",
-        "@types/node": "^26.6.4",
+        "@types/node": "^26.6.11",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.97.0",
         "tsrs": "^7.1.0-rc.3",
         "typescript": "^7.0.2",
-        "vite": "^8.3.3"
+        "vite": "^8.4.2"
     },
     "engines": {
         "node": ">=26"
