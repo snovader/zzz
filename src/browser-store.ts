@@ -117,11 +117,16 @@ export function updateStored(
     });
 }
 
-/** Puts the replaced snapshot back; undefined when there is none. */
-export function restorePrevious() {
+/**
+ * Undoes the import that produced `revision`: puts back the snapshot it
+ * replaced, or removes the builds when it replaced nothing. Refused once
+ * anything else has changed the saved builds, so it never discards later work.
+ */
+export function undoReplace(revision: number) {
     return transact((current, previous) => {
-        if (!previous) return { result: undefined };
-        const next = stamp(previous.snapshot, (current?.revision ?? 0) + 1);
+        if (current?.revision !== revision) throw new StoreConflictError();
+        if (!previous) return { current: null, result: undefined };
+        const next = stamp(previous.snapshot, revision + 1);
         return { current: next, previous: null, result: next };
     });
 }

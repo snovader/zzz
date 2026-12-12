@@ -8,7 +8,8 @@ import {
     clearStored,
     onStoredChange,
     readStored,
-    restorePrevious,
+    type Stored,
+    undoReplace,
 } from './browser-store.ts';
 import { CapNote } from './CapNote.tsx';
 import { downloadBackup, ImportButton } from './DataControls.tsx';
@@ -1067,8 +1068,13 @@ function App() {
     const [dataNotice, setDataNotice] = useState<{
         text: string;
         error?: boolean;
-        undo?: boolean;
+        /** Revision an import produced, while it can still be undone. */
+        undo?: number;
+        /** Another tab changed the builds; this tab still shows the old ones. */
+        stale?: boolean;
     } | null>(null);
+    // Unsaved preference changes, which loading other builds would discard.
+    const unsaved = useRef(false);
     const [selected, setSelected] = useState<number | null>(null);
     const [query, setQuery] = useState('');
     const [role, setRole] = useState('');
@@ -1137,6 +1143,9 @@ function App() {
         );
     }
     async function load(rethrow = false) {
+        // The builds are about to be re-read, so an Undo or "changed in another
+        // tab" notice for the ones on screen no longer applies.
+        setDataNotice((n) => (n?.undo !== undefined || n?.stale ? null : n));
         try {
             show(
                 backend === 'browser'
@@ -1153,7 +1162,16 @@ function App() {
     }
     useEffect(() => {
         void load();
-        if (backend === 'browser') return onStoredChange(() => void load());
+        if (backend === 'browser')
+            return onStoredChange(() => {
+                // Loading now would silently discard unsaved preferences.
+                if (unsaved.current)
+                    setDataNotice({
+                        text: 'Your builds changed in another tab. Loading them discards the unsaved preference changes in this tab.',
+                        stale: true,
+                    });
+                else void load();
+            });
         api<ImportState>('/api/import')
             .then(setState)
             .catch(() =>
@@ -1162,18 +1180,17 @@ function App() {
                 ),
             );
     }, []);
-    function imported(s: Snapshot) {
+    function imported({ snapshot: s, revision }: Stored) {
         show(s);
         const discs = s.summary.discs;
         setDataNotice({
             text: `Imported ${s.agents.length} agents${discs ? ` and ${discs} discs` : ''}.`,
-            undo: true,
+            undo: revision,
         });
     }
-    async function undoImport() {
+    async function undoImport(revision: number) {
         try {
-            const previous = await restorePrevious();
-            if (!previous) await clearStored();
+            const previous = await undoReplace(revision);
             show(previous?.snapshot ?? null);
             setDataNotice({ text: 'Import undone.' });
         } catch (e) {
@@ -1449,9 +1466,17 @@ function App() {
                         class={`notice ${dataNotice.error ? 'error' : ''}`}
                     >
                         {dataNotice.text}{' '}
-                        {dataNotice.undo && (
-                            <button type='button' onClick={undoImport}>
+                        {dataNotice.undo !== undefined && (
+                            <button
+                                type='button'
+                                onClick={() => undoImport(dataNotice.undo!)}
+                            >
                                 Undo
+                            </button>
+                        )}
+                        {dataNotice.stale && (
+                            <button type='button' onClick={() => load()}>
+                                Load them
                             </button>
                         )}
                         <button
@@ -1490,6 +1515,9 @@ function App() {
                                 snapshot={snapshot}
                                 importing={!!state?.running}
                                 onSave={load}
+                                onDirty={(dirty) => {
+                                    unsaved.current = dirty;
+                                }}
                             />
                         </ErrorBoundary>
                     </div>

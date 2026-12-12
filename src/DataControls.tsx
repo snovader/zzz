@@ -6,7 +6,11 @@ import {
     parseBackup,
     serializeBackup,
 } from './backup.ts';
-import { replaceStored, requestPersistence } from './browser-store.ts';
+import {
+    replaceStored,
+    requestPersistence,
+    type Stored,
+} from './browser-store.ts';
 import type { Snapshot } from './types.ts';
 
 /** Saves the displayed builds as a Sixth Slot backup file. */
@@ -32,7 +36,7 @@ export function ImportButton({
 }: {
     label: string;
     className: string;
-    onImported: (snapshot: Snapshot) => void;
+    onImported: (stored: Stored) => void;
     onError: (message: string) => void;
 }) {
     const input = useRef<HTMLInputElement>(null);
@@ -47,7 +51,7 @@ export function ImportButton({
                 );
             const stored = await replaceStored(parseBackup(await file.text()));
             void requestPersistence();
-            onImported(stored.snapshot);
+            onImported(stored);
         } catch (e) {
             onError(
                 e instanceof Error && e.message

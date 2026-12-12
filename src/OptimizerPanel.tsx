@@ -37,10 +37,13 @@ export function Optimizer({
     snapshot,
     importing,
     onSave,
+    onDirty,
 }: {
     snapshot: Snapshot;
     importing: boolean;
     onSave: () => Promise<void>;
+    /** Told whether preferences have unsaved changes. */
+    onDirty?: (dirty: boolean) => void;
 }) {
     const [advanced, setAdvanced] = useState(false);
     const [roster, setRoster] = useState(false);
@@ -65,6 +68,10 @@ export function Optimizer({
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
     const [baseHash, setBaseHash] = useState('');
+    useEffect(() => {
+        onDirty?.(dirty);
+        return () => onDirty?.(false);
+    }, [dirty]);
     useEffect(() => {
         let active = true;
         setSettings(snapshot.optimizer ?? emptySettings());
@@ -166,10 +173,13 @@ export function Optimizer({
         setMessage('');
         try {
             await savePreferences(settings, baseHash);
+            // Saved: the reload below must not treat these as unsaved changes.
+            onDirty?.(false);
             await onSave();
             setDirty(false);
             setMessage(savedMessage);
         } catch (e) {
+            onDirty?.(true);
             setError((e as Error).message);
         } finally {
             setSaving(false);
