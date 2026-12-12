@@ -76,6 +76,26 @@ test('Ben converts DEF to ATK only at core levels with a confirmed ratio', () =>
     assert.equal(atk(6).value, '515');
 });
 
+test('Sheer Force is reported only for Rupture agents with a confirmed HP ratio', () => {
+    const confirmed = agents.find((a) => a.id === 1371);
+    const row = (change) =>
+        agentProperties(sources(confirmed, 6, change), data).find(
+            (p) => p.type === 19,
+        );
+    assert.match(row().final, /^[0-9]+$/);
+    // The same build on a Rupture agent whose core passive is not confirmed:
+    // its Sheer Force is left blank, and the other totals are still reported.
+    const unconfirmed = Object.keys(data.agents)
+        .map(Number)
+        .find((id) => id !== 1371 && id !== 1441 && id !== 1611);
+    const rows = agentProperties(
+        sources(confirmed, 6, { agentId: unconfirmed }),
+        data,
+    );
+    assert.equal(rows.find((p) => p.type === 19).final, '');
+    assert.notEqual(rows.find((p) => p.type === 2).final, '');
+});
+
 test('unknown agents, sets and stats never produce a guessed total', () => {
     const remielle = agents.find((a) => a.id === 1581);
     assert.equal(

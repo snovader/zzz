@@ -2,7 +2,8 @@
 
 Reads Enka.Network's parsed ZZZ store files (agent base stats, growth, promotion
 and core-skill stats; 2-piece set bonuses; property display formats) and keeps
-only those numbers. Run after a game patch adds agents or sets:
+only those numbers. After a game patch adds agents or sets, update REVISION
+below and run:
 
     uv run --locked python scripts/update_game_data.py
 
@@ -20,7 +21,11 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'src/game-data.json'
-SOURCE = 'https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/'
+# The API-docs commit the committed file was generated from. Downloads are
+# pinned to it so a rerun reproduces that file; after a game patch, set it to
+# the newest commit that changed store/zzz and rerun.
+REVISION = 'a0031d569876bf6b65a9fce95339c9be6a34bf42'
+SOURCE = f'https://raw.githubusercontent.com/EnkaNetwork/API-docs/{REVISION}/store/zzz/'
 
 
 class DataError(ValueError):

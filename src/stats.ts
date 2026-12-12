@@ -125,6 +125,15 @@ const CONVERSIONS: Record<
     1121: { from: 3, to: 2, ratio: { 0: 0.4, 1: 0.46 } },
 };
 
+// Rupture agents' core passives add Sheer Force per point of Max HP, on top of
+// the 0.3 per ATK every Rupture agent gets. The game data files do not encode
+// it, so only agents whose totals matched HoYoLAB are listed; any other Rupture
+// agent's Sheer Force is unavailable, not guessed.
+const SHEER_FORCE_PER_HP: Record<number, number> = {
+    1371: 0.1,
+    1441: 0.1,
+};
+
 const sum = (values: Props, id: number, amount: number) => {
     values[id] = (values[id] ?? 0) + amount;
 };
@@ -209,15 +218,14 @@ export function agentProperties(
     }
     const rupture = sources.specialty === RUPTURE;
     if (rupture) {
-        // Sheer Force from ATK, plus 0.1 per Max HP from both Rupture agents'
-        // core passives. Matched HoYoLAB for Yixuan and Manato.
         const atk = totals.get(2),
-            hp = totals.get(1);
+            hp = totals.get(1),
+            perHp = SHEER_FORCE_PER_HP[sources.agentId];
         totals.set(
             19,
-            atk == null || hp == null
+            atk == null || hp == null || perHp === undefined
                 ? null
-                : Math.floor(atk * 0.3) + Math.floor(hp * 0.1),
+                : Math.floor(atk * 0.3) + Math.floor(hp * perHp),
         );
     }
     const element = ELEMENT_BONUS[sources.element];
