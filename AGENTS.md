@@ -123,9 +123,9 @@ intent, not a requirement to preserve every detail.
 
 ## Package and runtime
 
-- `engines` names the oldest Node that runs the tests and the build, 24.13.1,
-  which hypotes needs. `.nvmrc` names Node 26, which development and the checks
-  use: `@snovader/oxc-config` needs it to load. CI tests both.
+- `.nvmrc` names Node 26, which development, the tests, and CI use:
+  `@snovader/oxc-config` needs it to load. `engines` names the same line, since
+  CI tests no other.
 - uv installs the Python that `.python-version` names, and the dependencies in
   `uv.lock`. Run Python through `uv run --locked`, as the scripts of
   `package.json` do.
