@@ -11,10 +11,9 @@ allocation using configurable stat preferences.
 
 ## Open the app
 
-Requires Node.js 22.18+ (Node 26 recommended; see `.nvmrc`) and
-[uv](https://docs.astral.sh/uv/). The Node tests import `.ts` modules directly
-through Node's built-in type stripping, which is on by default only from 22.18
-(23.6 on the 23.x line). uv installs the Python version in `.python-version`.
+Requires Node.js 26 (see `.nvmrc`) and [uv](https://docs.astral.sh/uv/). The
+Node tests import `.ts` modules directly through Node's built-in type stripping.
+uv installs the Python version in `.python-version`.
 
 ```sh
 npm ci
@@ -134,9 +133,8 @@ npm run format:py:check # Check Python formatting without writing
 
 Run `npm run check`, `npm test`, and `npm run build` before submitting changes.
 GitHub Actions runs the same on every pull request and on `main`
-(`.github/workflows/ci.yml`): the checks on Node 26, which the shared
-configuration needs to load, and the tests and the build on Node 22.18 and
-Node 26. [AGENTS.md](AGENTS.md) holds the conventions for changing the code.
+(`.github/workflows/ci.yml`), on Node 26, which the shared configuration needs
+to load. [AGENTS.md](AGENTS.md) holds the conventions for changing the code.
 
 Vite proxies `/api/*` to the local Python service. `/api/config` exposes only
 the public Google client ID and ZZZ UID; `/api/storage/export` returns a
