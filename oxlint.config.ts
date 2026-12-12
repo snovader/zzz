@@ -5,7 +5,7 @@ import { defineConfig } from 'oxlint';
 
 export default defineConfig({
     extends: [oxlint, hypotes, preact],
-    ignorePatterns: ['dist'],
+    ignorePatterns: ['.yarn', 'dist'],
     rules: {
         // Messages go to workers and a BroadcastChannel, whose `postMessage`
         // takes no target origin. Nothing posts to a window.

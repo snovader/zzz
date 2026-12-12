@@ -26,35 +26,28 @@ jobs:
       - name: Checkout GitHub repo
         uses: actions/checkout@v7
 
-      # Node 26, which @snovader/oxc-config needs to load
-      - name: Use Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Prepare dependencies
+        uses: ./.github/actions/prepare-node-dependencies
 
       - name: Run format check
-        run: npm run format:check
+        run: yarn format:check
 
       - name: Run lint check
-        run: npm run lint:check
+        run: yarn lint:check
 
       - name: Run type check
-        run: npm run typecheck
+        run: yarn typecheck
 
       - name: Run Python lint check
-        run: npm run lint:py
+        run: yarn lint:py
 
       - name: Run Python format check
-        run: npm run format:py:check
+        run: yarn format:py:check
 
   test:
     name: Test
@@ -64,25 +57,19 @@ jobs:
       - name: Checkout GitHub repo
         uses: actions/checkout@v7
 
-      - name: Use Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Prepare dependencies
+        uses: ./.github/actions/prepare-node-dependencies
 
       - name: Run tests
-        run: npm test
+        run: yarn test
 
       - name: Build
-        run: npm run build
+        run: yarn build
 
   # The check for the main branch's ruleset to require. It passes when every
   # job passed.

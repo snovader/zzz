@@ -6,13 +6,13 @@
     "scripts": {
         "dev": "node scripts/dev.mjs",
         "dev:web": "vite --mode web --port 5174",
-        "build": "npm run typecheck && vite build",
-        "build:web": "npm run typecheck && vite build --mode web",
+        "build": "yarn typecheck && vite build",
+        "build:web": "yarn typecheck && vite build --mode web",
         "typecheck": "tsc -p .",
         "game-data": "uv run --locked python scripts/update_game_data.py",
         "preview": "node scripts/dev.mjs --preview",
         "test": "node --test 'tests/**/*.test.ts' && uv run --locked python -m unittest discover -s tests -p 'test_*.py'",
-        "check": "npm run format:check && npm run lint:check && npm run typecheck && npm run lint:py && npm run format:py:check",
+        "check": "yarn format:check && yarn lint:check && yarn typecheck && yarn lint:py && yarn format:py:check",
         "format:check": "oxfmt --check",
         "format:write": "oxfmt",
         "lint:check": "oxlint",
@@ -25,6 +25,7 @@
         "preact": "^11.3.0"
     },
     "devDependencies": {
+        "@babel/core": "^7.29.0",
         "@preact/preset-vite": "^2.10.6",
         "@snovader/oxc-config": "^0.5.0",
         "@snovader/tsconfig": "^0.1.0",
