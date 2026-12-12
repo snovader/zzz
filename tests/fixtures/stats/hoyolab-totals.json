@@ -1,0 +1,2568 @@
+{
+    "description": "Equipment and the stat totals HoYoLAB reported for it, from one account imported on 2026-10-01 (no UID, names or disc instances). Core level is the Core skill level minus one. HoYoLAB does not report promotion, so at a breakpoint level (20, 30, 40, 50) either candidate may apply; it also leaves some base values blank.",
+    "agents": [
+        {
+            "id": 1011,
+            "level": 40,
+            "core": 2,
+            "specialty": 2,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "417" }],
+                "properties": [{ "type": 12202, "value": "11.4%" }]
+            },
+            "discs": [
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 31803, "value": "30%" }],
+                    "properties": [
+                        { "type": 11102, "value": "6%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "5036", "final": "5339" },
+                { "type": 2, "value": "", "final": "850" },
+                { "type": 3, "value": "", "final": "410" },
+                { "type": 4, "value": "124", "final": "138" },
+                { "type": 5, "value": "", "final": "9.8%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "93" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 318, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1021,
+            "level": 20,
+            "core": 1,
+            "specialty": 1,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "46" }],
+                "properties": [{ "type": 20103, "value": "9.6%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "2592" },
+                { "type": 2, "value": "", "final": "375" },
+                { "type": 3, "value": "", "final": "200" },
+                { "type": 4, "value": "", "final": "92" },
+                { "type": 5, "value": "", "final": "19.4%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "97" },
+                { "type": 8, "value": "", "final": "96" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1031,
+            "level": 60,
+            "core": 6,
+            "specialty": 4,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "624" }],
+                "properties": [{ "type": 30502, "value": "50%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 13103, "value": "15" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "38" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 13102, "value": "14.4%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11103, "value": "224" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 12102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 12103, "value": "57" },
+                        { "type": 11103, "value": "112" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 32300 },
+                    "main_properties": [{ "type": 12102, "value": "12%" }],
+                    "properties": [
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 32300 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8145", "final": "11751" },
+                { "type": 2, "value": "1273", "final": "2295" },
+                { "type": 3, "value": "622", "final": "940" },
+                { "type": 4, "value": "", "final": "88" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "69.2%" },
+                { "type": 7, "value": "", "final": "90" },
+                { "type": 8, "value": "", "final": "257" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.56", "final": "3.58" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 319, "value": "", "final": "10.0%" }
+            ]
+        },
+        {
+            "id": 1041,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "684" }],
+                "properties": [{ "type": 12102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 31100 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 31100 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 23203, "value": "18" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 31100 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 31203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 31100 },
+                    "main_properties": [{ "type": 20103, "value": "24%" }],
+                    "properties": [
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13103, "value": "30" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 23103, "value": "24%" }],
+                    "properties": [
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 23203, "value": "9" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 11103, "value": "448" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "10321" },
+                { "type": 2, "value": "1572", "final": "3463" },
+                { "type": 3, "value": "612", "final": "1002" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "58.6%" },
+                { "type": 6, "value": "", "final": "107.6%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "147" },
+                { "type": 9, "value": "", "final": "32.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "27" },
+                { "type": 316, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1061,
+            "level": 30,
+            "core": 1,
+            "specialty": 1,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "3923" },
+                { "type": 2, "value": "652", "final": "736" },
+                { "type": 3, "value": "", "final": "340" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "", "final": "93" },
+                { "type": 8, "value": "", "final": "96" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1081,
+            "level": 30,
+            "core": 1,
+            "specialty": 1,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "3883" },
+                { "type": 2, "value": "640", "final": "723" },
+                { "type": 3, "value": "", "final": "340" },
+                { "type": 4, "value": "", "final": "91" },
+                { "type": 5, "value": "", "final": "9.8%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "92" },
+                { "type": 8, "value": "", "final": "91" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1101,
+            "level": 40,
+            "core": 1,
+            "specialty": 2,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "46" }],
+                "properties": [{ "type": 12202, "value": "7.2%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "5456" },
+                { "type": 2, "value": "", "final": "506" },
+                { "type": 3, "value": "", "final": "398" },
+                { "type": 4, "value": "122", "final": "130" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "97" },
+                { "type": 8, "value": "", "final": "96" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 316, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1111,
+            "level": 30,
+            "core": 1,
+            "specialty": 1,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 30502, "value": "26%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "4059" },
+                { "type": 2, "value": "", "final": "643" },
+                { "type": 3, "value": "", "final": "349" },
+                { "type": 4, "value": "", "final": "95" },
+                { "type": 5, "value": "", "final": "9.8%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "86" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.20", "final": "1.51" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 318, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1121,
+            "level": 20,
+            "core": 1,
+            "specialty": 5,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 13102, "value": "20.8%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "2941" },
+                { "type": 2, "value": "440", "final": "577" },
+                { "type": 3, "value": "248", "final": "299" },
+                { "type": 4, "value": "", "final": "95" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "86" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 316, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1131,
+            "level": 30,
+            "core": 1,
+            "specialty": 4,
+            "element": 202,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "4513" },
+                { "type": 2, "value": "569", "final": "642" },
+                { "type": 3, "value": "", "final": "336" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "93" },
+                { "type": 8, "value": "", "final": "96" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 317, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1141,
+            "level": 60,
+            "core": 6,
+            "specialty": 2,
+            "element": 202,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "684" }],
+                "properties": [{ "type": 12202, "value": "18%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 11102, "value": "9%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 20103, "value": "7.2%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 23203, "value": "9" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 20103, "value": "24%" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31200 },
+                    "main_properties": [{ "type": 12202, "value": "18%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8416", "final": "11626" },
+                { "type": 2, "value": "1412", "final": "2066" },
+                { "type": 3, "value": "606", "final": "906" },
+                { "type": 4, "value": "137", "final": "186" },
+                { "type": 5, "value": "", "final": "50.6%" },
+                { "type": 6, "value": "", "final": "93.2%" },
+                { "type": 7, "value": "", "final": "91" },
+                { "type": 8, "value": "", "final": "135" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "27" },
+                { "type": 317, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1151,
+            "level": 30,
+            "core": 1,
+            "specialty": 4,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 30502, "value": "26%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "4513" },
+                { "type": 2, "value": "", "final": "565" },
+                { "type": 3, "value": "", "final": "343" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "93" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.32", "final": "1.66" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 316, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1181,
+            "level": 20,
+            "core": 1,
+            "specialty": 3,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "344" }],
+                "properties": [{ "type": 23103, "value": "15.4%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "2979" },
+                { "type": 2, "value": "", "final": "683" },
+                { "type": 3, "value": "", "final": "238" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "127" },
+                { "type": 8, "value": "", "final": "116" },
+                { "type": 9, "value": "", "final": "15.4%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 318, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1191,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 202,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "594" }],
+                "properties": [{ "type": 12102, "value": "25%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 13103, "value": "60" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11103, "value": "224" },
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 31000 },
+                    "main_properties": [{ "type": 21103, "value": "48%" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 20103, "value": "9.6%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "10321" },
+                { "type": 2, "value": "1532", "final": "2598" },
+                { "type": 3, "value": "606", "final": "938" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "39.4%" },
+                { "type": 6, "value": "", "final": "122.0%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "120" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 317, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1211,
+            "level": 20,
+            "core": 1,
+            "specialty": 4,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "231" }],
+                "properties": [{ "type": 23103, "value": "12.5%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "2951" },
+                { "type": 2, "value": "", "final": "485" },
+                { "type": 3, "value": "", "final": "205" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "93" },
+                { "type": 8, "value": "", "final": "92" },
+                { "type": 9, "value": "", "final": "17.3%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 318, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1261,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 31203, "value": "90" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 31203, "value": "18" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 31203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 11103, "value": "224" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 11102, "value": "9%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7788", "final": "10913" },
+                { "type": 2, "value": "1593", "final": "2233" },
+                { "type": 3, "value": "606", "final": "936" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "14.6%" },
+                { "type": 6, "value": "", "final": "54.8%" },
+                { "type": 7, "value": "", "final": "148" },
+                { "type": 8, "value": "", "final": "350" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 315, "value": "", "final": "10.0%" }
+            ]
+        },
+        {
+            "id": 1271,
+            "level": 40,
+            "core": 1,
+            "specialty": 5,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "5841" },
+                { "type": 2, "value": "608", "final": "687" },
+                { "type": 3, "value": "", "final": "500" },
+                { "type": 4, "value": "", "final": "94" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "86" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 318, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1281,
+            "level": 40,
+            "core": 1,
+            "specialty": 3,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "4684" },
+                { "type": 2, "value": "687", "final": "776" },
+                { "type": 3, "value": "", "final": "410" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "116" },
+                { "type": 8, "value": "", "final": "118" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1301,
+            "level": 20,
+            "core": 1,
+            "specialty": 1,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "201" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "2670" },
+                { "type": 2, "value": "538", "final": "607" },
+                { "type": 3, "value": "", "final": "210" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "92" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 316, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1311,
+            "level": 60,
+            "core": 6,
+            "specialty": 4,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "624" }],
+                "properties": [{ "type": 30502, "value": "50%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 32800 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12102, "value": "12%" },
+                        { "type": 13103, "value": "30" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 32800 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 23203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 32800 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 13102, "value": "14.4%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 32800 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 13103, "value": "30" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 23203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12103, "value": "57" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 12103, "value": "57" },
+                        { "type": 23203, "value": "9" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8609", "final": "11808" },
+                { "type": 2, "value": "1339", "final": "3186" },
+                { "type": 3, "value": "600", "final": "1045" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "14.6%" },
+                { "type": 6, "value": "", "final": "54.8%" },
+                { "type": 7, "value": "", "final": "93" },
+                { "type": 8, "value": "", "final": "101" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.56", "final": "3.58" },
+                { "type": 232, "value": "", "final": "81" },
+                { "type": 319, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1331,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 31203, "value": "90" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 31203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 13103, "value": "30" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 11102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 13103, "value": "15" },
+                        { "type": 11103, "value": "336" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "10670" },
+                { "type": 2, "value": "1593", "final": "2405" },
+                { "type": 3, "value": "606", "final": "893" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "14.6%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "144", "final": "155" },
+                { "type": 8, "value": "", "final": "354" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 319, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1341,
+            "level": 60,
+            "core": 6,
+            "specialty": 5,
+            "element": 202,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 11102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33700 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 11102, "value": "12%" },
+                        { "type": 23203, "value": "9" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33700 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 31203, "value": "18" },
+                        { "type": 11102, "value": "9%" },
+                        { "type": 23203, "value": "9" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33700 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 23203, "value": "27" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 11103, "value": "112" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33700 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "18" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 23203, "value": "36" },
+                        { "type": 13103, "value": "15" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 11103, "value": "112" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 13102, "value": "19.2%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "9117", "final": "25147" },
+                { "type": 2, "value": "1478", "final": "1971" },
+                { "type": 3, "value": "701", "final": "1064" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "12.2%" },
+                { "type": 6, "value": "", "final": "69.2%" },
+                { "type": 7, "value": "", "final": "93" },
+                { "type": 8, "value": "", "final": "177" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.20", "final": "2.16" },
+                { "type": 232, "value": "", "final": "81" },
+                { "type": 317, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1351,
+            "level": 60,
+            "core": 6,
+            "specialty": 2,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "417" }],
+                "properties": [{ "type": 12202, "value": "11.4%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 20103, "value": "9.6%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 23203, "value": "27" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 23203, "value": "27" },
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 20103, "value": "7.2%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 21103, "value": "48%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7612", "final": "10269" },
+                { "type": 2, "value": "1082", "final": "1663" },
+                { "type": 3, "value": "606", "final": "805" },
+                { "type": 4, "value": "136", "final": "151" },
+                { "type": 5, "value": "", "final": "31.4%" },
+                { "type": 6, "value": "", "final": "117.2%" },
+                { "type": 7, "value": "", "final": "92" },
+                { "type": 8, "value": "", "final": "99" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "54" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1371,
+            "level": 60,
+            "core": 6,
+            "specialty": 6,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "743" }],
+                "properties": [{ "type": 11102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 31203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11102, "value": "6%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 21103, "value": "48%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 31903, "value": "30%" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 23203, "value": "18" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 23203, "value": "27" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8373", "final": "19058" },
+                { "type": 2, "value": "1615", "final": "2211" },
+                { "type": 3, "value": "441", "final": "655" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "57.8%" },
+                { "type": 6, "value": "", "final": "142.8%" },
+                { "type": 7, "value": "", "final": "92" },
+                { "type": 8, "value": "", "final": "108" },
+                { "type": 19, "value": "", "final": "2568" },
+                { "type": 20, "value": "", "final": "2.00" },
+                { "type": 319, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1381,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 21103, "value": "48%" }]
+            },
+            "discs": [
+                {
+                    "position": 2,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "", "final": "7673" },
+                { "type": 2, "value": "1642", "final": "2204" },
+                { "type": 3, "value": "612", "final": "854" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "29.0%" },
+                { "type": 6, "value": "", "final": "133.2%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "102" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 318, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1401,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 12102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13103, "value": "15" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 23203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 32600 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31503, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "18" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31402, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "10328" },
+                { "type": 2, "value": "1593", "final": "3027" },
+                { "type": 3, "value": "606", "final": "923" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "14.6%" },
+                { "type": 6, "value": "", "final": "88.4%" },
+                { "type": 7, "value": "142", "final": "195" },
+                { "type": 8, "value": "", "final": "309" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "27" },
+                { "type": 315, "value": "", "final": "40.0%" }
+            ]
+        },
+        {
+            "id": 1411,
+            "level": 60,
+            "core": 6,
+            "specialty": 4,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 30502, "value": "60%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 31203, "value": "36" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 31203, "value": "18" },
+                        { "type": 23203, "value": "18" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 11102, "value": "9%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 11102, "value": "6%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 31203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31402, "value": "30%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 23203, "value": "18" },
+                        { "type": 20103, "value": "7.2%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8829", "final": "12843" },
+                { "type": 2, "value": "1471", "final": "3060" },
+                { "type": 3, "value": "612", "final": "957" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "19.4%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "124", "final": "171" },
+                { "type": 8, "value": "", "final": "219" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.20", "final": "2.16" },
+                { "type": 232, "value": "", "final": "36" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1421,
+            "level": 30,
+            "core": 2,
+            "specialty": 5,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 12102, "value": "13%" }]
+            },
+            "discs": [
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12102, "value": "7.5%" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "", "final": "4753" },
+                { "type": 2, "value": "591", "final": "731" },
+                { "type": 3, "value": "400", "final": "419" },
+                { "type": 4, "value": "", "final": "94" },
+                { "type": 5, "value": "", "final": "5.0%" },
+                { "type": 6, "value": "", "final": "54.8%" },
+                { "type": 7, "value": "", "final": "91" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.32" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1431,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "743" }],
+                "properties": [{ "type": 21103, "value": "48%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33500 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 13102, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33500 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 13103, "value": "30" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 23203, "value": "9" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 20103, "value": "7.2%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33500 },
+                    "main_properties": [{ "type": 21103, "value": "48%" }],
+                    "properties": [
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 13103, "value": "45" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 31503, "value": "30%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33500 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "9873" },
+                { "type": 2, "value": "1681", "final": "3043" },
+                { "type": 3, "value": "606", "final": "894" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "50.6%" },
+                { "type": 6, "value": "", "final": "214.8%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "120" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "45" },
+                { "type": 315, "value": "", "final": "40.0%" }
+            ]
+        },
+        {
+            "id": 1441,
+            "level": 60,
+            "core": 5,
+            "specialty": 6,
+            "element": 201,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "211" }],
+                "properties": [{ "type": 11102, "value": "13%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "2.4%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 11102, "value": "15%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11103, "value": "336" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 20103, "value": "24%" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 12103, "value": "76" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 31603, "value": "30%" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 11102, "value": "9%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13102, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7724", "final": "16088" },
+                { "type": 2, "value": "941", "final": "1445" },
+                { "type": 3, "value": "443", "final": "690" },
+                { "type": 4, "value": "", "final": "95" },
+                { "type": 5, "value": "", "final": "38.6%" },
+                { "type": 6, "value": "", "final": "98.0%" },
+                { "type": 7, "value": "", "final": "87" },
+                { "type": 8, "value": "", "final": "99" },
+                { "type": 19, "value": "", "final": "2041" },
+                { "type": 20, "value": "", "final": "0.00" },
+                { "type": 316, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1451,
+            "level": 60,
+            "core": 6,
+            "specialty": 4,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 11102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 23203, "value": "18" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 12103, "value": "38" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 11102, "value": "12%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 20103, "value": "2.4%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11103, "value": "336" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 13103, "value": "30" },
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 12103, "value": "38" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 11103, "value": "336" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33100 },
+                    "main_properties": [{ "type": 11102, "value": "30%" }],
+                    "properties": [
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8477", "final": "24740" },
+                { "type": 2, "value": "1471", "final": "2127" },
+                { "type": 3, "value": "594", "final": "922" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "17.0%" },
+                { "type": 6, "value": "", "final": "64.4%" },
+                { "type": 7, "value": "", "final": "96" },
+                { "type": 8, "value": "", "final": "167" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.56", "final": "1.87" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 319, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1461,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 20103, "value": "24%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 20103, "value": "12%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 20103, "value": "12%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 21103, "value": "48%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 13103, "value": "45" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 31803, "value": "30%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 32700 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 11102, "value": "12%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "11255" },
+                { "type": 2, "value": "1642", "final": "2863" },
+                { "type": 3, "value": "612", "final": "871" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "72.2%" },
+                { "type": 6, "value": "", "final": "176.4%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "111" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 318, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1481,
+            "level": 60,
+            "core": 6,
+            "specialty": 2,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 20103, "value": "24%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 11102, "value": "6%" },
+                        { "type": 21103, "value": "14.4%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 20103, "value": "24%" }],
+                    "properties": [
+                        { "type": 11103, "value": "336" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33200 },
+                    "main_properties": [{ "type": 31503, "value": "30%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 13103, "value": "45" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8250", "final": "11529" },
+                { "type": 2, "value": "1471", "final": "2178" },
+                { "type": 3, "value": "612", "final": "958" },
+                { "type": 4, "value": "", "final": "110" },
+                { "type": 5, "value": "", "final": "98.6%" },
+                { "type": 6, "value": "", "final": "107.6%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "111" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.20", "final": "2.16" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 315, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1491,
+            "level": 60,
+            "core": 6,
+            "specialty": 4,
+            "element": 200,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 30502, "value": "60%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "12%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 12102, "value": "12%" },
+                        { "type": 23203, "value": "9" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 11102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12103, "value": "38" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 13103, "value": "30" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 20103, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31600 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 11103, "value": "224" },
+                        { "type": 12103, "value": "57" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 21103, "value": "4.8%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8477", "final": "11888" },
+                { "type": 2, "value": "1463", "final": "3535" },
+                { "type": 3, "value": "600", "final": "915" },
+                { "type": 4, "value": "", "final": "98" },
+                { "type": 5, "value": "", "final": "24.2%" },
+                { "type": 6, "value": "", "final": "78.8%" },
+                { "type": 7, "value": "", "final": "96" },
+                { "type": 8, "value": "", "final": "122" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.00", "final": "2.60" },
+                { "type": 232, "value": "", "final": "9" },
+                { "type": 315, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1501,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 31402, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33600 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 31203, "value": "36" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 11103, "value": "224" },
+                        { "type": 23203, "value": "9" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 31203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33600 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12102, "value": "15%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 23203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 12102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31903, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 11103, "value": "112" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31402, "value": "30%" }],
+                    "properties": [
+                        { "type": 11102, "value": "3%" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 31203, "value": "36" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7749", "final": "11198" },
+                { "type": 2, "value": "1576", "final": "2733" },
+                { "type": 3, "value": "619", "final": "892" },
+                { "type": 4, "value": "", "final": "87" },
+                { "type": 5, "value": "", "final": "7.4%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "151", "final": "253" },
+                { "type": 8, "value": "", "final": "325" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "27" },
+                { "type": 319, "value": "", "final": "40.0%" }
+            ]
+        },
+        {
+            "id": 1511,
+            "level": 60,
+            "core": 6,
+            "specialty": 2,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 31402, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12102, "value": "9%" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 31203, "value": "18" },
+                        { "type": 13103, "value": "30" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 13103, "value": "30" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 31203, "value": "18" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11103, "value": "112" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33000 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 11102, "value": "6%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31300 },
+                    "main_properties": [{ "type": 23103, "value": "24%" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 13103, "value": "15" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 11103, "value": "336" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31300 },
+                    "main_properties": [{ "type": 31402, "value": "30%" }],
+                    "properties": [
+                        { "type": 12102, "value": "3%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 13103, "value": "45" },
+                        { "type": 20103, "value": "2.4%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "8373", "final": "11636" },
+                { "type": 2, "value": "1459", "final": "2338" },
+                { "type": 3, "value": "622", "final": "985" },
+                { "type": 4, "value": "", "final": "120" },
+                { "type": 5, "value": "", "final": "9.8%" },
+                { "type": 6, "value": "", "final": "59.6%" },
+                { "type": 7, "value": "126", "final": "211" },
+                { "type": 8, "value": "", "final": "332" },
+                { "type": 9, "value": "", "final": "24.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 319, "value": "", "final": "0.0%" }
+            ]
+        },
+        {
+            "id": 1521,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 203,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 30502, "value": "60%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 20103, "value": "2.4%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 12102, "value": "12%" },
+                        { "type": 11102, "value": "3%" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 11102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33300 },
+                    "main_properties": [{ "type": 20103, "value": "24%" }],
+                    "properties": [
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 13103, "value": "30" },
+                        { "type": 21103, "value": "14.4%" },
+                        { "type": 11102, "value": "9%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 31803, "value": "30%" }],
+                    "properties": [
+                        { "type": 13103, "value": "45" },
+                        { "type": 23203, "value": "27" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 13102, "value": "4.8%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 12103, "value": "38" },
+                        { "type": 21103, "value": "9.6%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "11485" },
+                { "type": 2, "value": "1651", "final": "2507" },
+                { "type": 3, "value": "606", "final": "923" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "43.4%" },
+                { "type": 6, "value": "", "final": "107.6%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "93" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "1.56", "final": "3.74" },
+                { "type": 232, "value": "", "final": "27" },
+                { "type": 318, "value": "", "final": "30.0%" }
+            ]
+        },
+        {
+            "id": 1551,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 205,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 12102, "value": "30%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 34000 },
+                    "main_properties": [{ "type": 11103, "value": "880" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 13102, "value": "4.8%" },
+                        { "type": 11102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 34000 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 20103, "value": "4.8%" },
+                        { "type": 23203, "value": "18" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "6%" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7673", "final": "8784" },
+                { "type": 2, "value": "1637", "final": "2542" },
+                { "type": 3, "value": "612", "final": "641" },
+                { "type": 4, "value": "", "final": "94" },
+                { "type": 5, "value": "", "final": "26.6%" },
+                { "type": 6, "value": "", "final": "64.4%" },
+                { "type": 7, "value": "", "final": "94" },
+                { "type": 8, "value": "", "final": "93" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.00" },
+                { "type": 232, "value": "", "final": "18" },
+                { "type": 319, "value": "", "final": "10.0%" }
+            ]
+        },
+        {
+            "id": 1561,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 204,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 30502, "value": "60%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 33900 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 13103, "value": "15" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 31203, "value": "36" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 33900 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 13103, "value": "15" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 23203, "value": "9" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 33900 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 12103, "value": "19" },
+                        { "type": 12102, "value": "3%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 11103, "value": "448" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 33900 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11103, "value": "224" },
+                        { "type": 21103, "value": "9.6%" },
+                        { "type": 20103, "value": "7.2%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 23103, "value": "24%" }],
+                    "properties": [
+                        { "type": 21103, "value": "4.8%" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 33400 },
+                    "main_properties": [{ "type": 30502, "value": "60%" }],
+                    "properties": [
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 11102, "value": "9%" },
+                        { "type": 11103, "value": "224" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7788", "final": "11809" },
+                { "type": 2, "value": "1585", "final": "2462" },
+                { "type": 3, "value": "612", "final": "826" },
+                { "type": 4, "value": "", "final": "86" },
+                { "type": 5, "value": "", "final": "12.2%" },
+                { "type": 6, "value": "", "final": "74.0%" },
+                { "type": 7, "value": "", "final": "112" },
+                { "type": 8, "value": "", "final": "374" },
+                { "type": 9, "value": "", "final": "24.0%" },
+                { "type": 11, "value": "1.20", "final": "2.88" },
+                { "type": 232, "value": "", "final": "9" },
+                { "type": 323, "value": "", "final": "10.0%" }
+            ]
+        },
+        {
+            "id": 1581,
+            "level": 60,
+            "core": 6,
+            "specialty": 3,
+            "element": 300,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "743" }],
+                "properties": [{ "type": 12102, "value": "36%" }]
+            },
+            "discs": [
+                {
+                    "position": 1,
+                    "set_effect": { "id": 34100 },
+                    "main_properties": [{ "type": 11103, "value": "2200" }],
+                    "properties": [
+                        { "type": 23203, "value": "18" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 31203, "value": "27" }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "set_effect": { "id": 34100 },
+                    "main_properties": [{ "type": 12103, "value": "316" }],
+                    "properties": [
+                        { "type": 23203, "value": "9" },
+                        { "type": 31203, "value": "27" },
+                        { "type": 12102, "value": "9%" },
+                        { "type": 13102, "value": "9.6%" }
+                    ]
+                },
+                {
+                    "position": 3,
+                    "set_effect": { "id": 34100 },
+                    "main_properties": [{ "type": 13103, "value": "184" }],
+                    "properties": [
+                        { "type": 11102, "value": "6%" },
+                        { "type": 31203, "value": "9" },
+                        { "type": 12102, "value": "6%" },
+                        { "type": 12103, "value": "57" }
+                    ]
+                },
+                {
+                    "position": 4,
+                    "set_effect": { "id": 34100 },
+                    "main_properties": [{ "type": 31203, "value": "92" }],
+                    "properties": [
+                        { "type": 11102, "value": "9%" },
+                        { "type": 20103, "value": "7.2%" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 12102, "value": "3%" }
+                    ]
+                },
+                {
+                    "position": 5,
+                    "set_effect": { "id": 31300 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 12103, "value": "19" },
+                        { "type": 13102, "value": "9.6%" },
+                        { "type": 11102, "value": "6%" }
+                    ]
+                },
+                {
+                    "position": 6,
+                    "set_effect": { "id": 31300 },
+                    "main_properties": [{ "type": 12102, "value": "30%" }],
+                    "properties": [
+                        { "type": 31203, "value": "27" },
+                        { "type": 12103, "value": "57" },
+                        { "type": 20103, "value": "2.4%" },
+                        { "type": 13103, "value": "15" }
+                    ]
+                }
+            ],
+            "properties": [
+                { "type": 1, "value": "7482", "final": "11254" },
+                { "type": 2, "value": "1566", "final": "3932" },
+                { "type": 3, "value": "600", "final": "914" },
+                { "type": 4, "value": "", "final": "83" },
+                { "type": 5, "value": "", "final": "14.6%" },
+                { "type": 6, "value": "", "final": "50.0%" },
+                { "type": 7, "value": "", "final": "115" },
+                { "type": 8, "value": "", "final": "439" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "27" }
+            ]
+        },
+        {
+            "id": 1591,
+            "level": 60,
+            "core": 6,
+            "specialty": 1,
+            "element": 202,
+            "w_engine": {
+                "main_properties": [{ "type": 12101, "value": "713" }],
+                "properties": [{ "type": 21103, "value": "48%" }]
+            },
+            "discs": [],
+            "properties": [
+                { "type": 1, "value": "", "final": "7788" },
+                { "type": 2, "value": "", "final": "1651" },
+                { "type": 3, "value": "", "final": "606" },
+                { "type": 4, "value": "", "final": "93" },
+                { "type": 5, "value": "", "final": "19.4%" },
+                { "type": 6, "value": "", "final": "98.0%" },
+                { "type": 7, "value": "", "final": "92" },
+                { "type": 8, "value": "", "final": "90" },
+                { "type": 9, "value": "", "final": "0.0%" },
+                { "type": 11, "value": "", "final": "1.20" },
+                { "type": 232, "value": "", "final": "0" },
+                { "type": 317, "value": "", "final": "0.0%" }
+            ]
+        }
+    ]
+}
