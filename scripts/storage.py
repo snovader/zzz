@@ -166,7 +166,7 @@ def disc_fingerprint(disc):
 
     The only Python definition of which discs count as the same. `discFingerprint`
     in src/data.ts must treat the same fields as identity; the contract tests in
-    tests/test_contract.py and tests/contract.test.mjs check both on shared fixtures.
+    tests/test_contract.py and tests/contract.test.ts check both on shared fixtures.
     """
     return json.dumps(
         {

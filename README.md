@@ -75,7 +75,7 @@ access boundaries without contacting HoYoLAB or Google.
 
 Disc identity rules (which discs count as the same, which corrections still
 apply, and which discs are allocatable) exist in both `src/data.ts` and
-`scripts/`. `tests/contract.test.mjs` and `tests/test_contract.py` check both
+`scripts/`. `tests/contract.test.ts` and `tests/test_contract.py` check both
 against the snapshots and `expected.json` in `tests/fixtures/contract/`. When
 you change either side, add a fixture there that covers the change.
 
@@ -363,13 +363,13 @@ stats and 2-piece set bonuses. The comparison above then works unchanged. It
 also supplies the base Impact, Anomaly Mastery and Energy Regen HoYoLAB often
 omits.
 
-`tests/stats.test.mjs` reproduces every total and base value HoYoLAB reported
-for a 41-agent account (`tests/fixtures/stats/`, without UID or names). Rules
-found that way: growth is floored, HP rounds up while ATK, DEF, Impact and
-Anomaly Mastery round down, and Energy Regen is truncated to two decimals.
-Rupture agents get Sheer Force (0.3 per ATK, plus 0.1 per Max HP from the core
-passive) instead of PEN Ratio, Energy Regen and PEN. Agents outside that account
-use the same rules but are unverified.
+`tests/stats.test.ts` reproduces every total and base value HoYoLAB reported for
+a 41-agent account (`tests/fixtures/stats/`, without UID or names). Rules found
+that way: growth is floored, HP rounds up while ATK, DEF, Impact and Anomaly
+Mastery round down, and Energy Regen is truncated to two decimals. Rupture
+agents get Sheer Force (0.3 per ATK, plus 0.1 per Max HP from the core passive)
+instead of PEN Ratio, Energy Regen and PEN. Agents outside that account use the
+same rules but are unverified.
 
 Nothing is guessed: an unknown agent gets no stats, and an unknown set or stat
 leaves every total blank. Ben's DEF-to-ATK core passive is applied only at the

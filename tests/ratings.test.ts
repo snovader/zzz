@@ -1,70 +1,67 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { buildReadiness, discQuality, ratingWeights } from '../src/ratings.ts';
+import { expect, test } from 'hypotes';
+import type { Profile } from '../src/optimizer.ts';
+import { buildReadiness, discQuality, ratingWeights, type ReadinessCheck } from '../src/ratings.ts';
+import type { Guidance } from '../src/recommendations.ts';
+import type { Agent, Disc } from '../src/types.ts';
 
-const agent = (overrides = {}) => ({
-    id: 1,
-    name: 'Test',
-    discs: [],
-    properties: [],
-    skills: [],
-    recommendations: {
-        stats: [
-            { type: 12102 },
-            { type: 12103 },
-            { type: 31203 },
-            { type: 23203 }
-        ]
-    },
-    w_engine: { name: 'Engine', level: 60 },
-    ...overrides
-});
-const profile = ratingWeights => ({
+// The fixtures hold only the fields that the ratings read
+const agent = (overrides: Record<string, unknown> = {}): Agent =>
+    ({
+        id: 1,
+        name: 'Test',
+        discs: [],
+        properties: [],
+        skills: [],
+        recommendations: {
+            stats: [{ type: 12102 }, { type: 12103 }, { type: 31203 }, { type: 23203 }]
+        },
+        w_engine: { name: 'Engine', level: 60 },
+        ...overrides
+    }) as unknown as Agent;
+const profile = (weights?: Record<string, number>): Profile => ({
     rules: {},
     mains: {},
     fourSet: '',
     twoSet: '',
-    ...(ratingWeights ? { ratingWeights } : {})
+    ...(weights ? { ratingWeights: weights } : {})
 });
 const disc = (
-    stats = [
+    stats: Array<[type: number, rolls: number | undefined]> = [
         [12102, 6],
         [31203, 1],
         [12103, 1],
         [23203, 1]
     ],
-    overrides = {}
-) => ({
-    position: 1,
-    rarity: 'S',
-    level: 15,
-    main_properties: [{ type: 11103 }],
-    properties: stats.map(([type, rolls]) => ({
-        type,
-        rolls,
-        name: String(type)
-    })),
-    set_effect: { id: 10 },
-    ...overrides
-});
+    overrides: Record<string, unknown> = {}
+): Disc =>
+    ({
+        position: 1,
+        rarity: 'S',
+        level: 15,
+        main_properties: [{ type: 11103 }],
+        properties: stats.map(([type, rolls]) => ({
+            type,
+            rolls,
+            name: String(type)
+        })),
+        set_effect: { id: 10 },
+        ...overrides
+    }) as unknown as Disc;
 
 test('recommended defaults distinguish flat stats; custom zeros replace them', () => {
     const a = agent();
-    assert.equal(ratingWeights(a)[12102], 1);
-    assert.equal(ratingWeights(a)[12103], 0.25);
-    assert.equal(ratingWeights(a)[23203], 0.5);
-    assert.equal(ratingWeights(a)[20103], 0);
-    assert.deepEqual(ratingWeights(a, profile({ 12102: 0 })), { 12102: 0 });
-    assert.equal(discQuality(a, disc(), profile({ 12102: 0 })).score, null);
-    assert.equal(
-        discQuality(agent({ recommendations: undefined }), disc()).score,
-        null
-    );
+    expect(ratingWeights(a)[12102]).toBe(1);
+    expect(ratingWeights(a)[12103]).toBe(0.25);
+    expect(ratingWeights(a)[23203]).toBe(0.5);
+    expect(ratingWeights(a)[20103]).toBe(0);
+    expect(ratingWeights(a, profile({ 12102: 0 }))).toStrictEqual({ 12102: 0 });
+    expect(discQuality(a, disc(), profile({ 12102: 0 })).score).toBeNull();
+    expect(discQuality(agent({ recommendations: undefined }), disc()).score).toBeNull();
 });
 
 test('legal best scores 100 and main-stat exclusions change the denominator', () => {
     const a = agent();
-    assert.equal(discQuality(a, disc()).score, 100);
+    expect(discQuality(a, disc()).score).toBe(100);
     const p = profile({ 20103: 1, 21103: 1, 12102: 0.75, 12103: 0.25 });
     const d = disc(
         [
@@ -76,9 +73,9 @@ test('legal best scores 100 and main-stat exclusions change the denominator', ()
         { position: 4, main_properties: [{ type: 20103 }] }
     );
     const r = discQuality(a, d, p);
-    assert.equal(r.ceiling, 7);
-    assert.equal(r.score, 100);
-    assert.equal(r.grade, 'S');
+    expect(r.ceiling).toBe(7);
+    expect(r.score).toBe(100);
+    expect(r.grade).toBe('S');
 });
 
 test('three-substat starts have one fewer roll; high roll quality does not certify main-stat fit', () => {
@@ -91,7 +88,7 @@ test('three-substat starts have one fewer roll; high roll quality does not certi
     const p = profile();
     p.mains[1] = '99999';
     const r = discQuality(agent(), d, p);
-    assert.ok(Math.abs(r.score - (100 * 6.75) / 7.75) < 1e-8);
+    expect(r.score).toBeCloseTo((100 * 6.75) / 7.75, 8);
 });
 
 test('missing or impossible rolls and unsupported rarities are unrated', () => {
@@ -129,7 +126,7 @@ test('missing or impossible rolls and unsupported rarities are unrated', () => {
             [23203, 1]
         ])
     ]) {
-        assert.equal(discQuality(agent(), d).score, null);
+        expect(discQuality(agent(), d).score).toBeNull();
     }
 });
 
@@ -145,9 +142,9 @@ test('unfinished discs have a current score and milestones but no final grade', 
             { level: 0 }
         )
     );
-    assert.ok(r.score > 0);
-    assert.equal(r.grade, null);
-    assert.equal(r.remaining, 5);
+    expect(r.score).toBeGreaterThan(0);
+    expect(r.grade).toBeNull();
+    expect(r.remaining).toBe(5);
 });
 
 test('known zero quality is distinct from unavailable recommendations', () => {
@@ -157,40 +154,29 @@ test('known zero quality is distinct from unavailable recommendations', () => {
         [21103, 1],
         [11102, 1]
     ]);
-    assert.equal(discQuality(agent(), d).score, 0);
-    assert.equal(discQuality(agent(), d).grade, 'D');
+    expect(discQuality(agent(), d).score).toBe(0);
+    expect(discQuality(agent(), d).grade).toBe('D');
 });
 
 test('readiness never infers main-stat or set requirements from currently equipped gear', () => {
     const a = agent({
-        discs: Array.from({ length: 6 }, (_, i) =>
-            disc(undefined, { position: i + 1 })
-        )
+        discs: Array.from({ length: 6 }, (_, i) => disc(undefined, { position: i + 1 }))
     });
     const checks = buildReadiness(a);
-    assert.equal(checks.filter(c => c.status === 'unknown').length, 4);
+    expect(checks.filter(c => c.status === 'unknown')).toHaveLength(4);
     const p = profile();
     p.fourSet = '10';
     p.twoSet = '11';
     p.mains[4] = '20103';
     const configured = buildReadiness(a, p);
-    assert.equal(
-        configured.find(c => c.label === 'Set requirements').status,
-        'missing'
-    );
-    assert.equal(
-        configured.find(c => c.label === 'Slot 4 main stat').status,
-        'missing'
-    );
+    expect(configured.find(c => c.label === 'Set requirements')?.status).toBe('missing');
+    expect(configured.find(c => c.label === 'Slot 4 main stat')?.status).toBe('missing');
     p.twoSet = '10';
-    assert.equal(
-        buildReadiness(a, p).find(c => c.label === 'Set requirements').status,
-        'met'
-    );
+    expect(buildReadiness(a, p).find(c => c.label === 'Set requirements')?.status).toBe('met');
 });
 
 test('readiness matches guide 4-piece sets apart from apostrophe typography', () => {
-    const readiness = name =>
+    const readiness = (name: string): ReadinessCheck['status'] | undefined =>
         buildReadiness(
             agent({
                 discs: Array.from({ length: 6 }, (_, i) =>
@@ -202,17 +188,20 @@ test('readiness matches guide 4-piece sets apart from apostrophe typography', ()
             }),
             {
                 ...profile(),
-                guidance: { mains: {}, sets: ["Phaethon's Melody"] }
+                guidance: {
+                    mains: {},
+                    sets: ["Phaethon's Melody"]
+                } as Guidance
             }
-        ).find(c => c.label === 'Set requirements').status;
-    assert.equal(readiness('Phaethonʼs Melody'), 'met');
-    assert.equal(readiness('Phaethon＇s Melody'), 'met');
-    assert.equal(readiness('Phaethon’s Melody'), 'met');
-    assert.equal(readiness('Phaethons Melody'), 'missing');
+        ).find(c => c.label === 'Set requirements')?.status;
+    expect(readiness('Phaethonʼs Melody')).toBe('met');
+    expect(readiness('Phaethon＇s Melody')).toBe('met');
+    expect(readiness('Phaethon’s Melody')).toBe('met');
+    expect(readiness('Phaethons Melody')).toBe('missing');
 });
 
 test("Sunna cap readiness saturates without lowering the disc's reusable quality", () => {
-    const make = atk =>
+    const make = (atk: number): Agent =>
         agent({
             id: 1491,
             properties: [{ type: 2, name: 'ATK', final: String(atk) }],
@@ -226,12 +215,9 @@ test("Sunna cap readiness saturates without lowering the disc's reusable quality
                 }
             ]
         });
-    assert.equal(buildReadiness(make(3554)).at(-1).status, 'met');
-    assert.equal(buildReadiness(make(3499)).at(-1).status, 'missing');
-    assert.equal(
-        discQuality(make(3554), disc()).score,
-        discQuality(make(3499), disc()).score
-    );
+    expect(buildReadiness(make(3554)).at(-1)?.status).toBe('met');
+    expect(buildReadiness(make(3499)).at(-1)?.status).toBe('missing');
+    expect(discQuality(make(3554), disc()).score).toBe(discQuality(make(3499), disc()).score);
 });
 
 test('combat assumptions and unresolved team context stay unknown until supplied', () => {
@@ -248,19 +234,16 @@ test('combat assumptions and unresolved team context stay unknown until supplied
             }
         ]
     });
-    assert.equal(buildReadiness(a).at(-1).status, 'unknown');
+    expect(buildReadiness(a).at(-1)?.status).toBe('unknown');
     const p = {
         ...profile(),
         effectCaps: { 7: { enabled: true, afterCap: 0, combatBonus: 30 } }
     };
-    assert.equal(buildReadiness(a, p).at(-1).status, 'met');
+    expect(buildReadiness(a, p).at(-1)?.status).toBe('met');
     p.effectCaps[7].combatBonus = 0;
-    assert.equal(buildReadiness(a, p).at(-1).status, 'missing');
+    expect(buildReadiness(a, p).at(-1)?.status).toBe('missing');
     p.rules[7] = { weight: 0, minimum: 180, cap: null, afterCap: 0 };
-    assert.equal(
-        buildReadiness(a, p).find(c => c.label === 'AM minimum').status,
-        'missing'
-    );
+    expect(buildReadiness(a, p).find(c => c.label === 'AM minimum')?.status).toBe('missing');
 });
 
 test('grades band the displayed score, not float noise below a boundary', () => {
@@ -273,6 +256,7 @@ test('grades band the displayed score, not float noise below a boundary', () => 
     ]);
     const rating = discQuality(agent(), d, profile(weights));
     // 1.25 / 2.5 in floats
-    assert.ok(rating.score < 50 && rating.score > 49.99);
-    assert.equal(rating.grade, 'B');
+    const { score } = rating;
+    expect(score != null && score < 50 && score > 49.99).toBeTruthy();
+    expect(rating.grade).toBe('B');
 });
