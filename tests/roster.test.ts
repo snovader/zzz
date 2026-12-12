@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
+import { expect, test } from 'hypotes';
 import { equippedDiscs, inventoryDiscs } from '../src/data.ts';
 import {
     canUse,
@@ -8,11 +7,23 @@ import {
     epoch,
     equippedKeys,
     evaluate,
-    loadout
+    loadout,
+    type OptimizerSettings
 } from '../src/optimizer.ts';
-import { allocate, searchAgent } from '../src/search.ts';
+import { allocate, searchAgent, type Allocation, type SearchRequest } from '../src/search.ts';
+import type { Agent, Disc, PhysicalDisc, Snapshot } from '../src/types.ts';
 
-function fixture(count = 2) {
+type RosterRequest = SearchRequest & { roster: { budgetMs: number } };
+
+function defined<T>(value: T | null | undefined): T {
+    if (value == null) {
+        throw new Error('Expected a value');
+    }
+    return value;
+}
+
+// The fixtures hold only the fields that the searches read
+function fixture(count = 2): RosterRequest {
     const agents = Array.from({ length: count }, (_, i) => ({
         id: i + 1,
         name: `Agent ${i + 1}`,
@@ -41,9 +52,9 @@ function fixture(count = 2) {
                 two_piece_description: 'ATK +10%'
             }
         }))
-    }));
-    const snapshot = { uid: 'roster', completedAt: 'test', agents };
-    const settings = {
+    })) as Agent[];
+    const snapshot = { uid: 'roster', completedAt: 'test', agents } as Snapshot;
+    const settings: OptimizerSettings = {
         ...emptySettings(),
         discSnapshot: epoch(snapshot),
         lockedDiscs: agents.flatMap(a => equippedKeys(a).slice(1)),
@@ -73,38 +84,36 @@ function fixture(count = 2) {
         roster: { budgetMs: 1000 }
     };
 }
-function validate(request, result) {
-    assert.equal(result.complete, true);
+function validate(request: SearchRequest, result: Allocation): void {
+    expect(result.complete).toBe(true);
     const all = Object.values(result.assignments).flat().filter(Boolean);
-    assert.equal(new Set(all).size, all.length);
+    expect(new Set(all).size).toBe(all.length);
     const pool = equippedDiscs(request.snapshot.agents);
     for (const id of request.order) {
-        const a = request.snapshot.agents.find(a => a.id === id);
-        assert.equal(
+        const a = defined(request.snapshot.agents.find(a => a.id === id));
+        expect(
             evaluate(
                 a,
                 loadout(a, result.assignments[id], request.snapshot),
                 request.settings.profiles[id]
-            ).valid,
-            true
-        );
+            ).valid
+        ).toBe(true);
         for (const key of result.assignments[id]) {
-            assert.equal(
+            expect(
                 canUse(
-                    pool.find(e => e.key === key),
+                    defined(pool.find(e => e.key === key)),
                     a,
                     request.settings,
                     request.snapshot
-                ),
-                true
-            );
+                )
+            ).toBe(true);
         }
     }
 }
 test('roster search streams a valid baseline and improves through a coordinated trade', () => {
     const request = fixture();
     const before = structuredClone(request);
-    const updates = [];
+    const updates: Allocation[] = [];
     const r = allocate(
         request,
         () => {},
@@ -114,20 +123,17 @@ test('roster search streams a valid baseline and improves through a coordinated 
         }
     );
     validate(request, r);
-    assert.ok(updates.length >= 2);
-    assert.deepEqual(
-        updates[0].assignments[1],
-        equippedKeys(request.snapshot.agents[0])
-    );
-    assert.equal(r.assignments[1][0], '2:1');
-    assert.equal(r.assignments[2][0], '1:1');
-    assert.equal(r.global.exact, false);
-    assert.deepEqual(request, before);
+    expect(updates.length).toBeGreaterThanOrEqual(2);
+    expect(updates[0].assignments[1]).toStrictEqual(equippedKeys(request.snapshot.agents[0]));
+    expect(r.assignments[1][0]).toBe('2:1');
+    expect(r.assignments[2][0]).toBe('1:1');
+    expect(r.global?.exact).toBe(false);
+    expect(request).toStrictEqual(before);
 });
 test('more than eight agents are allowed only in the bounded roster mode', () => {
     const request = fixture(41);
     request.roster.budgetMs = 200;
-    const updates = [];
+    const updates: Allocation[] = [];
     const r = allocate(
         request,
         () => {},
@@ -136,8 +142,8 @@ test('more than eight agents are allowed only in the bounded roster mode', () =>
         }
     );
     validate(request, r);
-    assert.ok(updates.length);
-    assert.equal(allocate({ ...request, roster: undefined }).complete, false);
+    expect(updates.length).toBeTruthy();
+    expect(allocate({ ...request, roster: undefined }).complete).toBe(false);
 });
 test('protected donors and current disc locks stay fixed', () => {
     const request = fixture(3);
@@ -146,15 +152,9 @@ test('protected donors and current disc locks stay fixed', () => {
     request.settings.lockedAgents = [3];
     const r = allocate(request);
     validate(request, r);
-    assert.deepEqual(
-        r.assignments[3],
-        equippedKeys(request.snapshot.agents[2])
-    );
+    expect(r.assignments[3]).toStrictEqual(equippedKeys(request.snapshot.agents[2]));
     for (const a of request.snapshot.agents) {
-        assert.deepEqual(
-            r.assignments[a.id].slice(1),
-            equippedKeys(a).slice(1)
-        );
+        expect(r.assignments[a.id].slice(1)).toStrictEqual(equippedKeys(a).slice(1));
     }
 });
 test('bench donations clear donor slots and respect caps and a required 4+2 combination', () => {
@@ -167,16 +167,16 @@ test('bench donations clear donor slots and respect caps and a required 4+2 comb
             id: 20,
             name: 'Second',
             two_piece_description: 'ATK +10%'
-        };
+        } as Disc['set_effect'];
         a.discs[5].set_effect = a.discs[4].set_effect;
         request.settings.profiles[a.id].twoSet = '20';
     }
     request.settings.profiles[1].rules[5].cap = 50;
     const r = allocate(request);
     validate(request, r);
-    assert.equal(r.assignments[2][0], '3:1');
-    assert.equal(r.assignments[3][0], '');
-    assert.equal(r.results.find(a => a.agentId === 1).builds[0].score, 50);
+    expect(r.assignments[2][0]).toBe('3:1');
+    expect(r.assignments[3][0]).toBe('');
+    expect(r.results.find(a => a.agentId === 1)?.builds[0]?.score).toBe(50);
 });
 test('insufficient slots fail before search and never emit a partial proposal', () => {
     const request = fixture();
@@ -189,10 +189,10 @@ test('insufficient slots fail before search and never emit a partial proposal', 
             updates++;
         }
     );
-    assert.equal(r.complete, false);
-    assert.deepEqual(r.assignments, {});
-    assert.equal(updates, 0);
-    assert.match(r.errors[0], /Slot 6 has only 1/);
+    expect(r.complete).toBe(false);
+    expect(r.assignments).toStrictEqual({});
+    expect(updates).toBe(0);
+    expect(r.errors[0]).toMatch(/Slot 6 has only 1/);
 });
 test('incompatible hard requirements cannot leak an equipped baseline', () => {
     const request = fixture();
@@ -205,9 +205,9 @@ test('incompatible hard requirements cannot leak an equipped baseline', () => {
             updates++;
         }
     );
-    assert.equal(r.complete, false);
-    assert.equal(updates, 0);
-    assert.deepEqual(r.assignments, {});
+    expect(r.complete).toBe(false);
+    expect(updates).toBe(0);
+    expect(r.assignments).toStrictEqual({});
 });
 test('deadline truncation preserves a valid baseline without claiming exhaustive search', () => {
     const r = fixture();
@@ -221,42 +221,35 @@ test('deadline truncation preserves a valid baseline without claiming exhaustive
         () => {},
         { exactLimit: 50000, beamWidth: 48, deadline: performance.now() - 1 }
     );
-    assert.equal(search.exact, false);
-    assert.equal(search.candidateComplete, false);
-    assert.deepEqual(search.builds[0].keys, equippedKeys(a));
+    expect(search.exact).toBe(false);
+    expect(search.candidateComplete).toBe(false);
+    expect(search.builds[0].keys).toStrictEqual(equippedKeys(a));
 });
 test('invalid roster budgets and weighted importance are rejected', () => {
     const r = fixture();
     for (const budgetMs of [Number.NaN, 0, Infinity, 60001]) {
-        assert.equal(allocate({ ...r, roster: { budgetMs } }).complete, false);
+        expect(allocate({ ...r, roster: { budgetMs } }).complete).toBe(false);
     }
-    assert.equal(
-        allocate({ ...r, mode: 'weighted', agentWeights: { 1: 0 } }).complete,
-        false
-    );
+    expect(allocate({ ...r, mode: 'weighted', agentWeights: { 1: 0 } }).complete).toBe(false);
 });
 
 // Every exported plan must match the current inventory: six present discs per
 // Build agent, used once, with scores computed from the discs actually assigned.
-function current(request, result) {
-    assert.equal(result.complete, true);
+function current(request: SearchRequest, result: Allocation): void {
+    expect(result.complete).toBe(true);
     const all = Object.values(result.assignments).flat().filter(Boolean);
-    assert.equal(new Set(all).size, all.length);
+    expect(new Set(all).size).toBe(all.length);
     const keys = new Set(inventoryDiscs(request.snapshot).map(e => e.key));
     for (const r of result.results) {
-        const a = request.snapshot.agents.find(a => a.id === r.agentId);
+        const a = defined(request.snapshot.agents.find(a => a.id === r.agentId));
         const assigned = result.assignments[a.id];
-        assert.ok(
+        expect(
             assigned.every(key => keys.has(key)),
             assigned.join()
-        );
-        assert.equal(
-            r.builds[0].score,
-            evaluate(
-                a,
-                loadout(a, assigned, request.snapshot),
-                request.settings.profiles[a.id]
-            ).score
+        ).toBeTruthy();
+        expect(r.builds[0].score).toBe(
+            evaluate(a, loadout(a, assigned, request.snapshot), request.settings.profiles[a.id])
+                .score
         );
     }
 }
@@ -266,11 +259,17 @@ test('deleted equipped discs are not part of the roster baseline', () => {
     const [a] = request.snapshot.agents;
     request.snapshot.discInventory = {
         version: 1,
-        items: [2, 3].map(slot => ({
-            physicalId: `spare-${slot}`,
-            disc: { ...structuredClone(a.discs[slot - 1]), id: 90 + slot },
-            equipped: null
-        }))
+        items: [2, 3].map(
+            slot =>
+                ({
+                    physicalId: `spare-${slot}`,
+                    disc: {
+                        ...structuredClone(a.discs[slot - 1]),
+                        id: 90 + slot
+                    },
+                    equipped: null
+                }) as PhysicalDisc
+        )
     };
     request.snapshot.discEdits = {
         version: 1,
@@ -281,7 +280,7 @@ test('deleted equipped discs are not part of the roster baseline', () => {
             replacement: null
         }))
     };
-    const updates = [];
+    const updates: Allocation[] = [];
     const r = allocate(
         request,
         () => {},
@@ -291,11 +290,8 @@ test('deleted equipped discs are not part of the roster baseline', () => {
         }
     );
     current(request, r);
-    assert.ok(updates.length);
-    assert.deepEqual(r.assignments[1].slice(1, 3), [
-        'physical:spare-2',
-        'physical:spare-3'
-    ]);
+    expect(updates.length).toBeTruthy();
+    expect(r.assignments[1].slice(1, 3)).toStrictEqual(['physical:spare-2', 'physical:spare-3']);
 });
 test('edited equipped discs are scored as edited in the roster baseline', () => {
     const request = fixture();
@@ -314,7 +310,7 @@ test('edited equipped discs are scored as edited in the roster baseline', () => 
             }
         ]
     };
-    const updates = [];
+    const updates: Allocation[] = [];
     const r = allocate(
         request,
         () => {},
@@ -324,5 +320,5 @@ test('edited equipped discs are scored as edited in the roster baseline', () => 
         }
     );
     current(request, r);
-    assert.equal(updates[0].global.references[1], 55);
+    expect(updates[0]?.global?.references[1]).toBe(55);
 });

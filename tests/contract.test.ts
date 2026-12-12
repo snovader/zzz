@@ -2,30 +2,38 @@
 // the Python rules against the same expected results. If only one half fails,
 // the languages disagree: fix the side that contradicts the README rather than
 // the expected results.
-import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import test from 'node:test';
-import {
-    activeDiscEdits,
-    deletedDiscs,
-    discFingerprint,
-    inventoryDiscs
-} from '../src/data.ts';
+import { expect, test } from 'hypotes';
+import { activeDiscEdits, deletedDiscs, discFingerprint, inventoryDiscs } from '../src/data.ts';
+import type { Agent, Disc, Snapshot } from '../src/types.ts';
+
+// A snapshot as the service stores it
+interface StoredSnapshot extends Omit<Snapshot, 'agents'> {
+    agents: Array<{ build: Agent }>;
+}
+interface Expected {
+    description: string;
+    fingerprintClasses: string[][];
+    inventoryKeys: string[];
+    activeEditKeys: string[];
+    deletedKeys: string[];
+    availableCount: number;
+}
 
 const directory = new URL('./fixtures/contract/', import.meta.url);
-const read = name =>
+const read = (name: string): unknown =>
     JSON.parse(readFileSync(new URL(`${name}.json`, directory), 'utf8'));
-const expected = read('expected');
+const expected = read('expected') as Record<string, Expected>;
 
 // Fixtures are stored snapshots; server.public_snapshot sends the client each
 // Agent's `build`. The display-fields fixture carries the metadata it adds.
-const clientSnapshot = source => ({
+const clientSnapshot = (source: StoredSnapshot): Snapshot => ({
     ...source,
     agents: source.agents.map(entry => entry.build)
 });
 
 // Every disc in a snapshot, labelled by where it was observed.
-function* observations(snapshot) {
+function* observations(snapshot: Snapshot): Generator<[string, Disc]> {
     for (const item of snapshot.discInventory?.items ?? []) {
         yield [`physical:${item.physicalId}`, item.disc];
     }
@@ -42,8 +50,8 @@ function* observations(snapshot) {
     }
 }
 
-function fingerprintClasses(snapshot) {
-    const classes = new Map();
+function fingerprintClasses(snapshot: Snapshot): string[][] {
+    const classes = new Map<string, string[]>();
     for (const [label, disc] of observations(snapshot)) {
         const fingerprint = discFingerprint(disc);
         classes.set(fingerprint, [...(classes.get(fingerprint) ?? []), label]);
@@ -58,24 +66,21 @@ test('every contract fixture has expected results', () => {
     const fixtures = readdirSync(directory)
         .filter(file => file.endsWith('.json') && file !== 'expected.json')
         .map(file => file.slice(0, -'.json'.length));
-    assert.deepEqual(fixtures.sort(), Object.keys(expected).sort());
+    expect(fixtures.sort()).toStrictEqual(Object.keys(expected).sort());
 });
 
 for (const [name, { description, ...results }] of Object.entries(expected)) {
     test(`contract ${name}: ${description}`, () => {
-        const snapshot = clientSnapshot(read(name));
+        const snapshot = clientSnapshot(read(name) as StoredSnapshot);
         const inventory = inventoryDiscs(snapshot);
-        assert.deepEqual(
-            {
-                fingerprintClasses: fingerprintClasses(snapshot),
-                inventoryKeys: inventory.map(entry => entry.key).sort(),
-                activeEditKeys: [...activeDiscEdits(snapshot).keys()].sort(),
-                deletedKeys: deletedDiscs(snapshot)
-                    .map(entry => entry.key)
-                    .sort(),
-                availableCount: inventory.length
-            },
-            results
-        );
+        expect({
+            fingerprintClasses: fingerprintClasses(snapshot),
+            inventoryKeys: inventory.map(entry => entry.key).sort(),
+            activeEditKeys: [...activeDiscEdits(snapshot).keys()].sort(),
+            deletedKeys: deletedDiscs(snapshot)
+                .map(entry => entry.key)
+                .sort(),
+            availableCount: inventory.length
+        }).toStrictEqual(results);
     });
 }

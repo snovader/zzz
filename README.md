@@ -11,10 +11,11 @@ allocation using configurable stat preferences.
 
 ## Open the app
 
-Requires Node.js 22.18+ (Node 26 recommended; see `.nvmrc`) and
-[uv](https://docs.astral.sh/uv/). The Node tests import `.ts` modules directly
-through Node's built-in type stripping, which is on by default only from 22.18
-(23.6 on the 23.x line). uv installs the Python version in `.python-version`.
+Requires Node.js 24.13.1+ (Node 26 recommended; see `.nvmrc`) and
+[uv](https://docs.astral.sh/uv/). The Node tests run on
+[hypotes](https://github.com/snovader/hypotes), which needs Node 24.13.1, and
+import `.ts` modules directly through Node's built-in type stripping. uv
+installs the Python version in `.python-version`.
 
 ```sh
 npm ci
@@ -76,7 +77,7 @@ access boundaries without contacting HoYoLAB or Google.
 
 Disc identity rules (which discs count as the same, which corrections still
 apply, and which discs are allocatable) exist in both `src/data.ts` and
-`scripts/`. `tests/contract.test.mjs` and `tests/test_contract.py` check both
+`scripts/`. `tests/contract.test.ts` and `tests/test_contract.py` check both
 against the snapshots and `expected.json` in `tests/fixtures/contract/`. When
 you change either side, add a fixture there that covers the change.
 
@@ -135,7 +136,7 @@ npm run format:py:check # Check Python formatting without writing
 Run `npm run check`, `npm test`, and `npm run build` before submitting changes.
 GitHub Actions runs the same on every pull request and on `main`
 (`.github/workflows/ci.yml`): the checks on Node 26, which the shared
-configuration needs to load, and the tests and the build on Node 22.18 and
+configuration needs to load, and the tests and the build on Node 24.13.1 and
 Node 26. [AGENTS.md](AGENTS.md) holds the conventions for changing the code.
 
 Vite proxies `/api/*` to the local Python service. `/api/config` exposes only
@@ -365,13 +366,13 @@ stats and 2-piece set bonuses. The comparison above then works unchanged. It
 also supplies the base Impact, Anomaly Mastery and Energy Regen HoYoLAB often
 omits.
 
-`tests/stats.test.mjs` reproduces every total and base value HoYoLAB reported
-for a 41-agent account (`tests/fixtures/stats/`, without UID or names). Rules
-found that way: growth is floored, HP rounds up while ATK, DEF, Impact and
-Anomaly Mastery round down, and Energy Regen is truncated to two decimals.
-Rupture agents get Sheer Force (0.3 per ATK, plus 0.1 per Max HP from the core
-passive) instead of PEN Ratio, Energy Regen and PEN. Agents outside that account
-use the same rules but are unverified.
+`tests/stats.test.ts` reproduces every total and base value HoYoLAB reported for
+a 41-agent account (`tests/fixtures/stats/`, without UID or names). Rules found
+that way: growth is floored, HP rounds up while ATK, DEF, Impact and Anomaly
+Mastery round down, and Energy Regen is truncated to two decimals. Rupture
+agents get Sheer Force (0.3 per ATK, plus 0.1 per Max HP from the core passive)
+instead of PEN Ratio, Energy Regen and PEN. Agents outside that account use the
+same rules but are unverified.
 
 Nothing is guessed: an unknown agent gets no stats, and an unknown set or stat
 leaves every total blank. Ben's DEF-to-ATK core passive is applied only at the

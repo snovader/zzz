@@ -63,9 +63,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest version that `engines` names, where Node strips types by
-        # default, and the line that .nvmrc names
-        node_version: ["22.18", "26.x"]
+        # The oldest version that `engines` names, which hypotes needs, and the
+        # line that .nvmrc names
+        node_version: ["24.13.1", "26.x"]
     steps:
       - name: Checkout GitHub repo
         uses: actions/checkout@v7
