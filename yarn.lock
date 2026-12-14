@@ -941,15 +941,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@snovader/oxc-config@npm:^0.5.0":
-  version: 0.5.0
-  resolution: "@snovader/oxc-config@npm:0.5.0"
+"@snovader/oxc-config@npm:^0.6.0":
+  version: 0.6.0
+  resolution: "@snovader/oxc-config@npm:0.6.0"
   peerDependencies:
     hypotes: ^0.3.0
-    oxfmt: ^0.81.0
-    oxlint: ^1.96.0
+    oxfmt: ^0.82.0
+    oxlint: ^1.97.0
     oxlint-tsgolint: ^7.0.2009
-    tsrs: ^7.1.0-beta
+    tsrs: ^7.1.0-rc.1
   peerDependenciesMeta:
     hypotes:
       optional: true
@@ -961,14 +961,14 @@ __metadata:
       optional: true
     tsrs:
       optional: true
-  checksum: 10c0/c4c36ae3f4e2695d4512290fea7a0f4e962f657cb4582333d6e1aebae6a402b33939806529839aa413d863e4af47bec44deb626c7043a7e0c9f2196e8e7e0114
+  checksum: 10c0/dbd8f0aae3c71da3322d7d3156ea807894d8f1a5b60dcf1253851c4e6c4c2ed32585e617f5c2b3b54187c386521ed91c679d6de26b9d0434354877fc3522fc1e
   languageName: node
   linkType: hard
 
-"@snovader/tsconfig@npm:^0.1.0":
-  version: 0.1.0
-  resolution: "@snovader/tsconfig@npm:0.1.0"
-  checksum: 10c0/794544ad5ded4f82cc81000cc0cf50c2284627a2670ab47e5bc9e7fc503845af262f77e996fa3fc67ec209382bc3bd0c42394a2ae790658d65b71414b2cdeba8
+"@snovader/tsconfig@npm:^0.2.0":
+  version: 0.2.0
+  resolution: "@snovader/tsconfig@npm:0.2.0"
+  checksum: 10c0/2641e6e27b6e414dd409323c6dd521afb261ce77e38da4c588c73bc009cf4e309d864c75eb24c62004d2b89c76fec7b7a984828468184310ea70e7b78102ec37
   languageName: node
   linkType: hard
 
@@ -2140,8 +2140,8 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^8.1.5"
     "@preact/preset-vite": "npm:^2.10.6"
-    "@snovader/oxc-config": "npm:^0.5.0"
-    "@snovader/tsconfig": "npm:^0.1.0"
+    "@snovader/oxc-config": "npm:^0.6.0"
+    "@snovader/tsconfig": "npm:^0.2.0"
     "@types/node": "npm:^26.6.11"
     hypotes: "npm:^0.3.1"
     oxfmt: "npm:^0.82.0"
