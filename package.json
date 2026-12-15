@@ -25,7 +25,7 @@
         "preact": "^11.3.0"
     },
     "devDependencies": {
-        "@babel/core": "^8.1.5",
+        "@babel/core": "^8.1.7",
         "@preact/preset-vite": "^2.10.6",
         "@snovader/oxc-config": "^0.6.0",
         "@snovader/tsconfig": "^0.2.0",
